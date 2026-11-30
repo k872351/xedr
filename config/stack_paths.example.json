@@ -1,0 +1,13 @@
+{
+  "elasticsearch_home": "",
+  "elasticsearch_script": "",
+  "kibana_home": "",
+  "kibana_script": "",
+  "logs": {
+    "analysis": "",
+    "elasticsearch": "",
+    "mysql": "",
+    "redis": "",
+    "kibana": ""
+  }
+}

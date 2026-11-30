@@ -1,0 +1,42 @@
+title: PUA - Kernel Driver Utility (KDU) Execution
+id: e76ca062-4de0-4d79-8d90-160a0d335eca
+status: experimental
+description: 'Detects execution of the Kernel Driver Utility (KDU) tool.
+
+  KDU can be used to bypass driver signature enforcement and load unsigned or malicious drivers into the Windows kernel.
+
+  Potentially allowing for privilege escalation, persistence, or evasion of security controls.
+
+  '
+references:
+- https://github.com/h4rmy/KDU
+- https://huntress.com/blog/esxi-vm-escape-exploit
+author: Matt Anderson, Dray Agha, Anna Pham (Huntress)
+date: 2026-01-02
+tags:
+- attack.persistence
+- attack.privilege-escalation
+- attack.t1543.003
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+  - NewProcessName|endswith:
+    - \kdu.exe
+    - \hamakaze.exe
+  - OriginalFileName: hamakaze.exe
+  selection_cli_suspicious:
+    CommandLine|contains:
+    - '-map '
+    - '-prv '
+    - '-dse '
+    - '-ps '
+  condition: process_creation and (all of selection_*)
+  process_creation:
+    EventID: 4688
+    Channel: Security
+falsepositives:
+- Legitimate driver development, testing, or administrative troubleshooting (e.g., enabling/disabling hardware)
+level: high
+ruletype: Sigma

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "version": "0.13.10",
+  "build_id": "0.13.10+7d4c72b2",
+  "build_time": "2026-11-26T12:58:01+0800",
+  "source_rev": "7d4c72b265c14f16",
+  "exe_name": "forensic-agent.exe",
+  "exe_size": 13252608,
+  "exe_sha256": "a3707c2497f743c555f2b1a82b929199db39ac50fe1959175fae35ba0c2e2889",
+  "protocol_min": 1,
+  "protocol_max": 1,
+  "capabilities": [],
+  "yara_compiled": false,
+  "go_version": "",
+  "goos": "windows",
+  "goarch": "arm64"
+}

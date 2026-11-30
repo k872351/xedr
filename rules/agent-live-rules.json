@@ -1,0 +1,351 @@
+{
+  "meta": {
+    "name": "Agent 实时规则",
+    "version": "1.1",
+    "description": "快照规则 + 传感器内置检出（可开关），与主平台规则库独立",
+    "linux_snapshot_rules_v2": true
+  },
+  "rules": [
+    {
+      "id": "agent-ps-enc",
+      "title": "PowerShell 编码执行",
+      "severity": "high",
+      "modules": [
+        "process",
+        "task",
+        "startup"
+      ],
+      "fields": [
+        "command_line",
+        "command",
+        "path"
+      ],
+      "patterns": [
+        "-enc ",
+        "-encodedcommand",
+        "frombase64string"
+      ],
+      "match": "substring",
+      "enabled": true,
+      "note": "命令行含编码执行特征"
+    },
+    {
+      "id": "agent-temp-exe",
+      "title": "临时目录可执行文件",
+      "severity": "high",
+      "modules": [
+        "process",
+        "service",
+        "startup"
+      ],
+      "fields": [
+        "path",
+        "command",
+        "command_line"
+      ],
+      "patterns": [
+        "\\temp\\",
+        "\\tmp\\",
+        "\\appdata\\local\\temp\\"
+      ],
+      "match": "substring",
+      "enabled": true,
+      "note": "路径落在临时目录"
+    },
+    {
+      "id": "agent-download-lolbin",
+      "title": "计划任务可疑下载器",
+      "severity": "high",
+      "modules": [
+        "task",
+        "startup"
+      ],
+      "fields": [
+        "command",
+        "path"
+      ],
+      "patterns": [
+        "certutil",
+        "bitsadmin",
+        "invoke-webrequest",
+        "iwr ",
+        "wget ",
+        "curl "
+      ],
+      "match": "substring",
+      "enabled": true,
+      "note": ""
+    },
+    {
+      "id": "agent-svc-userdir",
+      "title": "服务位于用户目录",
+      "severity": "medium",
+      "modules": [
+        "service"
+      ],
+      "fields": [
+        "path"
+      ],
+      "patterns": [
+        "\\users\\",
+        "\\appdata\\"
+      ],
+      "match": "substring",
+      "enabled": false,
+      "note": "默认关闭：部分合法软件也会装在用户目录"
+    },
+    {
+      "id": "agent-unsigned-exe",
+      "title": "未签名可执行文件",
+      "severity": "medium",
+      "modules": [
+        "process",
+        "file",
+        "startup",
+        "service"
+      ],
+      "fields": [
+        "path",
+        "name",
+        "signed"
+      ],
+      "patterns": [
+        "*"
+      ],
+      "file_exts": [
+        "exe",
+        "dll",
+        "sys",
+        "scr"
+      ],
+      "signed_filter": "unsigned",
+      "match": "substring",
+      "enabled": true,
+      "note": "签名状态非 Valid（含未签名/异常）"
+    },
+    {
+      "id": "agent-root-drop",
+      "title": "磁盘根目录投放可执行文件",
+      "severity": "high",
+      "modules": [
+        "file",
+        "process"
+      ],
+      "fields": [
+        "path"
+      ],
+      "patterns": [
+        "^[A-Za-z]:\\\\[^\\\\]+\\.(exe|dll|bat|cmd|ps1|scr)$"
+      ],
+      "file_exts": [
+        "exe",
+        "dll",
+        "bat",
+        "cmd",
+        "ps1",
+        "scr"
+      ],
+      "match": "regex",
+      "enabled": true,
+      "note": "仅匹配盘符根下一层，如 C:\\evil.exe（需 Agent 文件模块扫到）"
+    },
+    {
+      "id": "agent-progdata-temp-unsigned",
+      "title": "ProgramData/Temp 未签名可执行新增",
+      "severity": "high",
+      "modules": [
+        "file",
+        "process"
+      ],
+      "fields": [
+        "path",
+        "command_line"
+      ],
+      "path_prefixes": [
+        "C:\\ProgramData",
+        "C:\\Windows\\Temp"
+      ],
+      "file_exts": [
+        "exe",
+        "dll",
+        "bat",
+        "cmd",
+        "ps1",
+        "scr",
+        "msi",
+        "js",
+        "vbs",
+        "hta"
+      ],
+      "signed_filter": "unsigned",
+      "patterns": [
+        "*"
+      ],
+      "match": "substring",
+      "enabled": true,
+      "note": "实时主要靠 FIM+EVM；快照模块周期复核。Temp 含 Windows\\Temp，用户 Temp 见下方 regex 规则。"
+    },
+    {
+      "id": "agent-user-temp-unsigned",
+      "title": "用户 Temp 未签名可执行（regex）",
+      "severity": "high",
+      "modules": [
+        "file",
+        "process"
+      ],
+      "fields": [
+        "path"
+      ],
+      "file_exts": [
+        "exe",
+        "dll",
+        "bat",
+        "cmd",
+        "ps1",
+        "scr",
+        "msi"
+      ],
+      "signed_filter": "unsigned",
+      "patterns": [
+        "(?i)[A-Za-z]:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Local\\\\Temp\\\\[^\\\\]+\\.(exe|dll|bat|cmd|ps1|scr|msi)$"
+      ],
+      "match": "regex",
+      "enabled": false,
+      "note": "默认关闭（量大）；需要时可开启。"
+    },
+    {
+      "id": "agent-linux-temp-exec",
+      "title": "Linux 可写临时目录执行程序",
+      "severity": "medium",
+      "modules": [
+        "process"
+      ],
+      "fields": [
+        "path",
+        "command_line"
+      ],
+      "patterns": [
+        "/(tmp|var/tmp|dev/shm)/[^\\s]+"
+      ],
+      "match": "regex",
+      "enabled": true,
+      "note": "监控从 /tmp、/var/tmp、/dev/shm 执行的进程；请结合终端用途确认告警。"
+    },
+    {
+      "id": "agent-linux-download-pipe-shell",
+      "title": "Linux 下载内容直接交由 Shell 执行",
+      "severity": "high",
+      "modules": [
+        "process"
+      ],
+      "fields": [
+        "command_line"
+      ],
+      "patterns": [
+        "\\b(curl|wget)\\b[^\\n|;]{0,240}\\|\\s*(sudo\\s+)?(ba)?sh\\b"
+      ],
+      "match": "regex",
+      "enabled": true,
+      "note": "匹配常见的 curl/wget 管道执行形式。"
+    },
+    {
+      "id": "agent-linux-reverse-shell",
+      "title": "Linux 反向 Shell 命令特征",
+      "severity": "high",
+      "modules": [
+        "process"
+      ],
+      "fields": [
+        "command_line"
+      ],
+      "patterns": [
+        "/dev/tcp/|\\bnc\\b[^\\n;]{0,180}\\s-e\\s*/bin/(ba)?sh|python[0-9.]*\\s+-c[^\\n]{0,240}socket"
+      ],
+      "match": "regex",
+      "enabled": true,
+      "note": "检测常见的 /dev/tcp、netcat 与 Python socket Shell 特征。"
+    },
+    {
+      "id": "agent-linux-miner-process",
+      "title": "已知挖矿程序进程名",
+      "severity": "high",
+      "modules": [
+        "process"
+      ],
+      "fields": [
+        "name",
+        "path",
+        "command_line"
+      ],
+      "patterns": [
+        "xmrig",
+        "kdevtmpfsi",
+        "kinsing",
+        "watchbog"
+      ],
+      "match": "substring",
+      "enabled": true,
+      "note": "基于进程名及路径的静态特征，误报时可在规则页禁用或调整。"
+    },
+    {
+      "id": "agent-linux-persistence-shell",
+      "title": "Linux 持久化任务调用临时载荷或反向 Shell",
+      "severity": "high",
+      "modules": [
+        "task",
+        "startup",
+        "service"
+      ],
+      "fields": [
+        "command",
+        "path",
+        "execute"
+      ],
+      "patterns": [
+        "(curl|wget)[^\\n|;]{0,240}\\|\\s*(sudo\\s+)?(ba)?sh|/dev/tcp/|/(tmp|var/tmp|dev/shm)/[^\\s]+"
+      ],
+      "match": "regex",
+      "enabled": true,
+      "note": "针对 cron、systemd unit 和启动项中的高风险命令特征。"
+    },
+    {
+      "id": "agent-b6afce97ec",
+      "title": "Public异常投放",
+      "severity": "high",
+      "modules": [
+        "file"
+      ],
+      "fields": [
+        "path",
+        "name"
+      ],
+      "patterns": [
+        "*"
+      ],
+      "exclude_patterns": [],
+      "file_exts": [
+        "exe",
+        "dll",
+        "ps1",
+        "bat",
+        "cmd",
+        "vbs",
+        "js"
+      ],
+      "signed_filter": "",
+      "hidden_filter": "",
+      "path_prefixes": [
+        "C:\\Users\\Public\\"
+      ],
+      "match": "regex",
+      "enabled": true,
+      "note": "异常文件规则",
+      "updated_at": "2026-11-26T13:23:58",
+      "category": "abfile",
+      "abfile": true,
+      "source": "custom",
+      "builtin": false
+    }
+  ],
+  "sensor_overrides": {}
+}

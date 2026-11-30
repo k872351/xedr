@@ -1,0 +1,18 @@
+{
+  "install_root": "",
+  "elasticsearch": {
+    "home": "",
+    "script": "",
+    "url": "https://127.0.0.1:9200"
+  },
+  "kibana": {
+    "home": "",
+    "script": "",
+    "url": "http://127.0.0.1:5601"
+  },
+  "edr_es_indices": {
+    "events": "edr_events",
+    "detection_rules": "edr_detection_rules"
+  },
+  "note": "复制为 hj_stack.json / stack_paths.json 后填写本机路径"
+}
