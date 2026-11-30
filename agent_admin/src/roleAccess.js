@@ -9,7 +9,7 @@ export const ROLE_LABELS = {
 /** 能力矩阵：用于账号页展示；前端门禁用下方 helpers。 */
 export const ROLE_MATRIX = [
   { id: 'view', label: '查看告警 / 终端 / 情报 / 审计', admin: true, analyst: true, readonly: true },
-  { id: 'hunt', label: '调查、狩猎、智能分析', admin: true, analyst: true, readonly: true },
+  { id: 'hunt', label: '调查、狩猎、主机分析', admin: true, analyst: true, readonly: true },
   { id: 'respond', label: '处置下发（结束进程 / 隔离等）', admin: '直发', analyst: '进审批', readonly: false },
   { id: 'approve', label: '审批高危处置', admin: true, analyst: false, readonly: false },
   { id: 'rules', label: '改规则 / 白名单 / 行为序列', admin: true, analyst: false, readonly: false },

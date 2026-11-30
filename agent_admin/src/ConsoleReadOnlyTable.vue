@@ -19,12 +19,18 @@ defineProps({ rows: { type: Array, required: true }, columns: { type: Array, req
 <style scoped>
 .table-scroll { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { text-align: left; border-bottom: 1px solid #eceef2; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-th { padding: 10px 12px; font-size: 12px; font-weight: 600; position: sticky; top: 0; z-index: 1; background: linear-gradient(180deg,#f5f6f8,#eef0f3); color: #575f6c; border-bottom-color: #dfe2e8; letter-spacing: .02em; }
+th, td {
+  text-align: left; border-bottom: 1px solid var(--line);
+  white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+}
+th {
+  padding: 10px 12px; font-size: 12px; font-weight: 650; position: sticky; top: 0; z-index: 1;
+  background: var(--bg-elevated); color: var(--muted); letter-spacing: .02em;
+}
 td { padding: 9px 12px; font-size: 12.5px; }
-tbody tr:nth-child(even) td { background: #fafbfc; }
-tbody tr:hover td { background: #fdf0ea; }
+tbody tr:nth-child(even) td { background: var(--bg-elevated); }
+tbody tr:hover td { background: var(--accent-soft); }
 .muted { color: var(--muted); }
 .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-.empty { padding: 4px 20px 40px; text-align: center; color: #98a2b3; font-size: 12.5px; line-height: 1.7; }
+.empty { padding: 4px 20px 40px; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
 </style>

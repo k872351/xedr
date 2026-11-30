@@ -68,11 +68,13 @@ const emit = defineEmits(['navigate', 'events'])
 <style scoped>
 .ov-bottom-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
-  margin-top: 10px; flex: 0 0 auto;
+  margin-top: 10px; margin-bottom: 0;
+  flex: 0 0 auto;
+  align-items: stretch;
 }
-.ov-panel { min-height: 168px; display: flex; flex-direction: column; }
-.ov-panel .ov-bars, .ov-panel .ov-trend, .ov-panel .ov-rank, .ov-panel .ov-mal-list { flex: 1; }
-.ov-cats-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ov-panel { min-height: 220px; height: 100%; display: flex; flex-direction: column; }
+.ov-panel .ov-bars, .ov-panel .ov-trend, .ov-panel .ov-rank, .ov-panel .ov-mal-list { flex: 1 1 auto; }
+.ov-cats-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ov-mal-list.compact { padding: 6px 14px 12px; }
 .ov-mal-list { list-style: none; margin: 0; padding: 8px 16px 14px; }
 .ov-mal-list li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -81,10 +83,10 @@ const emit = defineEmits(['navigate', 'events'])
 .ov-mal-list em { font-style: normal; font-weight: 700; }
 .ov-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 12px 14px 14px; }
 .ov-cat {
-  display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: #fafbfd;
-  border-radius: 8px; padding: 7px 9px; cursor: pointer; text-align: left; min-width: 0;
+  display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg-elevated);
+  border-radius: var(--radius-sm, 6px); padding: 7px 9px; cursor: pointer; text-align: left; min-width: 0;
 }
-.ov-cat:hover { border-color: #b7c9f0; background: var(--accent-soft); }
+.ov-cat:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-soft); }
 .ov-cat .focus-ico { width: 24px; height: 24px; font-size: 11px; }
 .ov-cat b { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov-cat em { font-style: normal; font-weight: 700; font-size: 13px; }
@@ -104,7 +106,7 @@ const emit = defineEmits(['navigate', 'events'])
 .ov-trend-bar i { position: absolute; left: 0; right: 0; bottom: 0; background: #9db4e6; border-radius: 6px 6px 0 0; }
 .ov-trend-bar i.hi { background: #e11d2e; opacity: .85; }
 .ov-trend-col small { font-size: 11px; color: var(--muted); }
-.ov-rank { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; }
+.ov-rank { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; flex: 1; }
 .ov-rank-row {
   display: grid; grid-template-columns: 22px 1fr auto auto; align-items: center; gap: 8px;
   border: 0; background: transparent; border-radius: 8px; padding: 8px; cursor: pointer; text-align: left;

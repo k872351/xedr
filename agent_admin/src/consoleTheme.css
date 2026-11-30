@@ -7,14 +7,14 @@
 .workspace { background: var(--bg); }
 .page-hd {
   align-items: center;
-  border: 1px solid var(--console-border);
-  border-left: 4px solid #0891b2;
-  border-radius: 10px;
-  background: linear-gradient(110deg, #fff 55%, #f2f8fc);
-  box-shadow: 0 3px 14px rgba(16, 43, 66, .045);
+  border: 1px solid var(--line, var(--console-border));
+  border-left: 3px solid var(--accent, #e2562c);
+  border-radius: var(--radius, 10px);
+  background: var(--panel, #fff);
+  box-shadow: var(--shadow);
 }
-.page-hd h1 { font-size: 24px; font-weight: 750; color: #17344b; }
-.desc { color: #657a8e; }
+.page-hd h1 { font-size: var(--fs-title, 22px); font-weight: 700; color: var(--ink); }
+.desc { color: var(--muted); }
 .overview > .page-hd {
   border: 1px solid var(--line, #e4e7ec);
   border-left: 3px solid var(--accent, #f47a52);
@@ -56,8 +56,8 @@
 .ov-rail-ico { border-radius: 8px; background: #edf4fa; }
 .ov-panel { border-color: var(--console-border); }
 .btn { border-radius: 6px; }
-.btn.primary { background: #087d9b; border-color: #087d9b; box-shadow: 0 2px 5px #087d9b22; }
-.btn.primary:hover:not(:disabled) { background: #066d88; border-color: #066d88; }
+.btn.primary { background: var(--accent); border-color: var(--accent); box-shadow: 0 2px 5px color-mix(in srgb, var(--accent) 25%, transparent); }
+.btn.primary:hover:not(:disabled) { background: var(--accent-2); border-color: var(--accent-2); }
 .search, .field { border-color: #cddce8; border-radius: 7px; background: #fff; color: var(--ink); }
 .search:focus, .field:focus { border-color: #1695b0; outline: 2px solid #b4e3ec; outline-offset: 0; }
 .search::placeholder, .field::placeholder { color: #8496a7; }
@@ -81,12 +81,12 @@
 .table-scroll tbody tr td { border-bottom-color: #e4edf3; }
 .table-scroll tbody tr.row-click:hover td { background: #f0f7fb; }
 .host-hdr {
-  border: 1px solid var(--console-border);
-  border-left: 4px solid #0891b2;
-  border-radius: 10px;
-  background: linear-gradient(120deg, #fff, #f3f8fc);
+  border: 1px solid var(--line, var(--console-border));
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius, 10px);
+  background: var(--panel);
 }
-.host-hdr-title h1 { color: #17344b; font-size: 24px; }
+.host-hdr-title h1 { color: var(--ink); font-size: var(--fs-title, 22px); }
 .host-health-card { border-color: #c6dfeb; background: #f8fcfe; }
 .events-page .evt-filter-bar {
   background: #fff;

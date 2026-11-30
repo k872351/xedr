@@ -5,7 +5,7 @@
       <header class="console-drawer-hd">
         <div>
           <h3>{{ title }}</h3>
-          <p v-if="subtitle" class="desc" style="margin:4px 0 0;font-size:12px;color:var(--muted)">{{ subtitle }}</p>
+          <p v-if="subtitle" class="console-drawer-sub">{{ subtitle }}</p>
         </div>
         <button type="button" class="btn sm" @click="emit('close')">关闭</button>
       </header>
@@ -24,3 +24,7 @@ defineProps({
 })
 const emit = defineEmits(['close'])
 </script>
+
+<style scoped>
+.console-drawer-sub { margin: 4px 0 0; font-size: var(--fs-meta, 12px); color: var(--muted); line-height: 1.45; }
+</style>

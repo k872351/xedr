@@ -411,6 +411,7 @@ watch(agentId, () => score())
               <div class="lr-card-top">
                 <code>{{ shortName(it.root?.name || '未知进程', 18) }}</code>
                 <span class="sev" :data-s="it.severity">{{ sevLabel(it.severity) }}</span>
+                <span v-if="it.rule_hit" class="sev" data-s="high" title="命中异常进程规则">规则</span>
               </div>
               <p class="host">{{ it.hostname || shortName(it.agent_id, 16) }}<template v-if="it.root?.pid"> · PID {{ it.root.pid }}</template></p>
               <footer>
@@ -431,6 +432,9 @@ watch(agentId, () => score())
               <span class="sev" :data-s="selected.severity">{{ sevLabel(selected.severity) }}</span>
               <span v-if="selected.root?.pid" class="pid">PID {{ selected.root.pid }}</span>
             </div>
+            <p v-if="(selected.rule_hits || []).length" class="sub">
+              规则命中：{{ (selected.rule_hits || []).map((h) => h.title || h.rule_id).join(' · ') }}
+            </p>
             <p class="sub">
               {{ selected.hostname || selected.agent_id }}
               · {{ (selected.tactic_names || []).join(' · ') || '未映射战术' }}
@@ -665,14 +669,14 @@ watch(agentId, () => score())
   flex: 0 0 auto;
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
   gap: 12px 20px; padding: 14px 18px; border-radius: 14px;
-  background: #fff; border: 1px solid #e8eef6;
+  background: var(--panel); border: 1px solid var(--line);
 }
 .lr-title { min-width: 0; }
 .eyebrow {
   margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .08em;
-  text-transform: uppercase; color: #2f6fed;
+  text-transform: uppercase; color: var(--accent-2);
 }
-.lr-title h1 { margin: 0; font-size: 20px; letter-spacing: -.03em; color: var(--ink, #101828); }
+.lr-title h1 { margin: 0; font-size: 20px; letter-spacing: -.03em; color: var(--ink); }
 
 .lr-toolbar {
   display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end;
@@ -706,11 +710,11 @@ watch(agentId, () => score())
 .kpi {
   text-align: left; font: inherit; cursor: pointer;
   display: inline-flex; align-items: baseline; gap: 8px;
-  padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid #e8eef6;
+  padding: 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
   transition: border-color .15s, background .15s, box-shadow .15s;
 }
-.kpi:hover { border-color: #c7d7f5; }
-.kpi.on { box-shadow: 0 0 0 2px rgba(47,111,237,.12); }
+.kpi:hover { border-color: #f0b6a0; }
+.kpi.on { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
 .kpi[data-s="critical"].on, .kpi[data-s="high"].on { background: #fef3f2; border-color: #fecdca; }
 .kpi[data-s="medium"].on { background: #fffaeb; border-color: #fedf89; }
 .kpi[data-s="low"].on { background: #f8fafc; border-color: #d0d5dd; }
@@ -823,7 +827,7 @@ watch(agentId, () => score())
 .rec-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,24,40,.06); }
 .rec-btn:disabled { opacity: .55; cursor: wait; }
 .rec-btn.danger { border-color: #fecdca; background: #fef3f2; color: #b42318; }
-.rec-btn.primary { border-color: #b7c9f0; background: #eef4ff; color: #2f6fed; }
+.rec-btn.primary { border-color: #f0b6a0; background: var(--accent-soft); color: var(--accent-2); }
 
 .lr-main {
   display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .7fr); gap: 16px;
@@ -879,7 +883,7 @@ watch(agentId, () => score())
 .tag-root, .tag-miss {
   padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 650;
 }
-.tag-root { background: #eef4ff; color: #2f6fed; }
+.tag-root { background: var(--accent-soft); color: var(--accent-2); }
 .tag-miss { background: #fef0c7; color: #b54708; }
 .focus-meta { display: flex; gap: 14px; color: #98a2b3; font-size: 12px; flex-wrap: wrap; }
 .focus-meta b { color: #101828; font-variant-numeric: tabular-nums; }
@@ -893,7 +897,7 @@ watch(agentId, () => score())
 .kv code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
 .sm-break { font-size: 11px; word-break: break-all; color: #667085; }
 .linkish {
-  border: 0; background: transparent; padding: 0; font: inherit; color: #2f6fed;
+  border: 0; background: transparent; padding: 0; font: inherit; color: var(--accent-2);
   cursor: pointer; text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .linkish:hover { text-decoration: underline; }

@@ -1,4 +1,16 @@
 <template>
+  <div v-if="captureHealth" class="capture-quality-box score-box" :data-level="captureHealth.level || 'good'">
+    <strong>采集健康评分</strong>
+    <div class="score-row">
+      <em class="score">{{ captureHealth.score == null ? '—' : captureHealth.score }}</em>
+      <span class="level">{{ scoreLevelLabel(captureHealth.level) }}</span>
+      <span v-if="captureHealth.etw_mode" class="meta">ETW {{ captureHealth.etw_mode }}</span>
+      <span v-if="captureHealth.cmd_fill_hint" class="meta">已有命令行样本</span>
+    </div>
+    <ul v-if="(captureHealth.advise || []).length" class="advise">
+      <li v-for="(a, i) in captureHealth.advise" :key="i">{{ a }}</li>
+    </ul>
+  </div>
   <div v-if="health?.capture_quality" class="capture-quality-box">
     <strong>采集质量（本次 Agent 运行累计）</strong>
     <div class="table-scroll"><table>
@@ -29,7 +41,7 @@
   <div v-if="Object.keys(health?.inventory_quality || {}).length" class="capture-quality-box">
     <strong>资产清单采集完整度</strong>
     <div class="table-scroll"><table><thead><tr><th>模块</th><th>平台</th><th>返回/上限</th><th>状态</th><th>最近成功</th><th>原因</th></tr></thead>
-      <tbody><tr v-for="(r, module) in health.inventory_quality" :key="module"><td>{{ moduleLabel(module) }}</td><td>{{ r.platform }}</td><td>{{ r.returned }} / {{ r.limit }}</td><td>{{ r.possible_truncation ? '可能截断，保留上次清单' : r.status }}</td><td>{{ r.last_success_at || '—' }}</td><td>{{ r.error || '—' }}</td></tr></tbody></table></div>
+      <tbody><tr v-for="(r, module) in health.inventory_quality" :key="module"><td>{{ moduleLabel(module) }}</td><td>{{ r.platform }}</td><td>{{ r.returned }} / {{ r.limit }}</td><td>{{ inventoryStatusLabel(r) }}</td><td>{{ r.last_success_at || '—' }}</td><td>{{ r.error || '—' }}</td></tr></tbody></table></div>
   </div>
   <div v-if="health?.memory_scan_quality?.observed_at" class="capture-quality-box">
     <strong>最近内存扫描质量</strong>
@@ -39,11 +51,24 @@
 </template>
 
 <script setup>
-defineProps({ health: Object, moduleLabel: { type: Function, required: true } })
+import { computed } from 'vue'
+import { inventoryStatusLabel, pickCaptureHealth, scoreLevelLabel } from './hostCaptureQuality.js'
+
+const props = defineProps({ health: Object, moduleLabel: { type: Function, required: true } })
+
+const captureHealth = computed(() => pickCaptureHealth(props.health))
 </script>
 
 <style scoped>
 .capture-quality-box { margin-top: 12px; border: 1px solid var(--line, #dce5ec); border-radius: 8px; padding: 10px; }
+.score-box .score-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-top: 8px; }
+.score-box .score { font-size: 28px; font-weight: 700; font-style: normal; font-variant-numeric: tabular-nums; color: #1f2a37; line-height: 1; }
+.score-box[data-level="fair"] .score { color: #b54708; }
+.score-box[data-level="poor"] .score { color: #b42318; }
+.score-box[data-level="unsupported"] .score { color: #667085; }
+.score-box .level { font-size: 13px; font-weight: 650; color: #344054; }
+.score-box .meta { font-size: 12px; color: var(--muted); }
+.score-box .advise { margin: 8px 0 0; padding-left: 18px; color: #475467; font-size: 12.5px; line-height: 1.55; }
 .capture-quality-box .table-scroll { max-height: 250px; overflow: auto; margin-top: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }

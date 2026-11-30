@@ -21,3 +21,9 @@ const mark = computed(() => ({
   loading: '…',
 }[props.kind] || '—'))
 </script>
+
+<style scoped>
+.console-empty { border: 1px dashed var(--line); border-radius: var(--radius); background: var(--bg-elevated); }
+.console-empty[data-kind="error"] .console-empty-mark { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); color: var(--danger); }
+.console-empty[data-kind="loading"] .console-empty-mark { font-size: 20px; letter-spacing: 2px; }
+</style>

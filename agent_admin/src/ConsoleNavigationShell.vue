@@ -193,7 +193,7 @@ const emit = defineEmits(['nav-enter', 'nav-leave', 'section', 'page', 'toggle-u
   background: linear-gradient(145deg, #334155, #1e293b); color: #e2e8f0;
   font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
 }
-.ru-avatar.lg { width: 38px; height: 38px; font-size: 15px; background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #fff; }
+.ru-avatar.lg { width: 38px; height: 38px; font-size: 15px; background: linear-gradient(145deg, #4b515b, #2b2f37); color: #eef1f5; }
 .ru-avatar.sm { width: 28px; height: 28px; font-size: 12px; background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .user-pop {
   position: absolute; left: calc(100% + 10px); bottom: 4px; z-index: 50; width: 230px;

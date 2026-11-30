@@ -11,7 +11,7 @@
           <button type="button" class="btn-text" @click="emit('navigate', 'events')">全部 →</button>
         </div>
       </div>
-      <div v-if="recentThreats.length" class="table-scroll ov-threat-scroll">
+      <div v-if="recentThreats.length" ref="scrollEl" class="table-scroll ov-threat-scroll">
         <table class="evt-table">
           <thead>
             <tr>
@@ -24,7 +24,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="e in recentThreats"
+              v-for="e in pageRows"
               :key="e.id"
               class="row-click"
               @click="emit('event', e)"
@@ -38,6 +38,14 @@
           </tbody>
         </table>
       </div>
+      <ConsoleListPager
+        v-if="recentThreats.length"
+        :page-data="{ page, pageCount, total: recentThreats.length }"
+        :page-size="pageSize"
+        :page-sizes="[8, 10, 20]"
+        @page-change="page = $event"
+        @size-change="onSizeChange"
+      />
       <div v-else-if="recentRiskTimeline.length" class="table-scroll ov-threat-scroll">
         <p class="hint" style="margin:8px 14px">暂无正式威胁事件，以下为近期中高危时间线</p>
         <table class="evt-table">
@@ -106,7 +114,10 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import ConsoleListPager from './ConsoleListPager.vue'
+
+const props = defineProps({
   recentThreats: { type: Array, required: true }, recentRiskTimeline: { type: Array, required: true },
   agents: { type: Array, required: true }, onlineCount: { type: Number, required: true },
   sevLabel: { type: Function, required: true }, short: { type: Function, required: true },
@@ -115,16 +126,59 @@ defineProps({
   alertCount: { type: Function, required: true },
 })
 const emit = defineEmits(['menu', 'navigate', 'event', 'timeline', 'host'])
+
+const page = ref(1)
+const pageSize = ref(8)
+const sizeLocked = ref(false)
+const scrollEl = ref(null)
+let resizeObserver
+const pageCount = computed(() => Math.max(1, Math.ceil(props.recentThreats.length / pageSize.value) || 1))
+const pageRows = computed(() => {
+  const start = (page.value - 1) * pageSize.value
+  return props.recentThreats.slice(start, start + pageSize.value)
+})
+watch([() => props.recentThreats.length, pageSize], () => {
+  if (page.value > pageCount.value) page.value = pageCount.value
+})
+function fitPage() {
+  if (sizeLocked.value || !scrollEl.value) return
+  const n = Math.max(6, Math.min(20, Math.floor((scrollEl.value.clientHeight - 40) / 38) || 8))
+  if (n !== pageSize.value) pageSize.value = n
+}
+function onSizeChange(n) {
+  sizeLocked.value = true
+  pageSize.value = n
+  page.value = 1
+}
+onMounted(() => {
+  fitPage()
+  if (typeof ResizeObserver === 'undefined' || !scrollEl.value) return
+  resizeObserver = new ResizeObserver(fitPage)
+  resizeObserver.observe(scrollEl.value)
+})
+onBeforeUnmount(() => resizeObserver?.disconnect())
 </script>
 
 <style scoped>
 .ov-body {
   display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, .85fr);
-  gap: 14px; align-items: stretch; flex: 1 1 auto; min-height: 0;
+  gap: 14px; align-items: stretch; flex: 1 1 auto; min-height: 300px;
 }
-.ov-threats { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-.ov-threats .ov-threat-scroll { flex: 1; min-height: 0; max-height: none; }
-.ov-threat-scroll { max-height: min(520px, calc(100vh - 260px)); }
+.ov-threats { min-width: 0; display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.ov-threats .ov-threat-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.ov-threat-scroll { max-height: none; }
+.ov-threats :deep(.list-pager) { margin-top: auto; }
+.ov-threats .ov-empty {
+  flex: 0 0 auto;
+  margin: 12px 14px 14px;
+  padding: 16px 14px;
+  text-align: left;
+  border: 1px dashed #e4e7ec;
+  border-radius: 10px;
+  background: #fcfcfd;
+}
+.ov-threats .ov-empty > p { margin: 0; }
+.ov-threats .ov-empty .btn { margin-top: 10px; }
 .ov-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
 .ov-host-summary {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
@@ -165,7 +219,7 @@ const emit = defineEmits(['menu', 'navigate', 'event', 'timeline', 'host'])
 .table-scroll { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td {
-  padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line);
+  padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line);
   white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
 }
 th { background: #fafbfd; color: var(--muted); font-weight: 600; font-size: 12px; position: sticky; top: 0; z-index: 1; }
@@ -216,9 +270,9 @@ td { padding: 9px 12px; font-size: 12.5px; }
 .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .muted { color: var(--muted); }
 .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
-.empty { padding: 4px 16px 28px; text-align: center; color: #98a2b3; font-size: 12.5px; line-height: 1.7; }
-.ov-empty { padding: 28px 16px; text-align: center; }
-.ov-empty .hint { margin: 6px 0 12px; }
+.empty { padding: 10px 12px 14px; text-align: center; color: #98a2b3; font-size: 12.5px; line-height: 1.6; }
+.ov-empty { padding: 16px 14px; text-align: left; }
+.ov-empty .hint { margin: 6px 0 0; }
 .alert-n { display: inline-flex; background: #fef2f2; color: #e11d2e; font-weight: 700; }
 .row-click { cursor: pointer; }
 @media (max-width: 1100px) { .ov-body { grid-template-columns: 1fr; } }

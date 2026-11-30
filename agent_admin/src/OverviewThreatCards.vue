@@ -43,10 +43,10 @@ const emit = defineEmits(['navigate', 'events'])
 </script>
 
 <style scoped>
-.ov-threat-rail { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 14px; }
+.ov-threat-rail { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 4px; }
 .ov-rail-card {
-  text-align: left; display: flex; align-items: center; gap: 12px; min-width: 0;
-  padding: 14px 16px; border: 1px solid var(--line); border-top: 3px solid var(--accent);
+  text-align: left; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 0;
+  padding: 12px 14px; border: 1px solid var(--line); border-top: 3px solid var(--accent);
   border-radius: var(--radius); background: var(--panel); color: inherit;
   box-shadow: var(--shadow); cursor: pointer; font: inherit;
   transition: border-color .12s, box-shadow .12s, transform .12s;
@@ -70,8 +70,8 @@ const emit = defineEmits(['navigate', 'events'])
 .ov-rail-body { min-width: 0; display: block; }
 .ov-rail-body span { display: block; color: var(--muted); font-size: var(--fs-meta, 12px); font-weight: 600; }
 .ov-rail-body strong {
-  display: block; font-size: var(--fs-metric, 26px); font-weight: 750; line-height: 1.15;
-  color: var(--ink); font-variant-numeric: tabular-nums; margin: 2px 0 4px;
+  display: block; font-size: 22px; font-weight: 750; line-height: 1.15;
+  color: var(--ink); font-variant-numeric: tabular-nums; margin: 2px 0 2px;
 }
 .ov-rail-body small { display: block; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .ok { color: #047857; }

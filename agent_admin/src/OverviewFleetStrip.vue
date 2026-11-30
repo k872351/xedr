@@ -72,17 +72,17 @@ const emit = defineEmits(['navigate', 'network', 'toggle'])
 
 <style scoped>
 .ov-fleet-strip {
-  display: flex; align-items: stretch; gap: 10px; margin-bottom: 12px;
+  display: flex; align-items: stretch; gap: 10px; margin-bottom: 4px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--radius); padding: 16px 18px; color: var(--ink);
+  border-radius: var(--radius); padding: 14px 16px; color: var(--ink);
   box-shadow: var(--shadow);
 }
 .ov-fleet-strip.collapsed .ov-fleet-main { display: none; }
 .ov-fleet-main { display: flex; flex: 1; gap: 18px; align-items: stretch; min-width: 0; }
 .ov-fleet-block { flex: 1; min-width: 0; }
 .ov-fleet-block:last-child { flex: 1.15; }
-.ov-fleet-hd { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #526e84; font-weight: 650; margin-bottom: 8px; }
+.ov-fleet-hd { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 650; margin-bottom: 8px; }
 .ov-fleet-ico { font-size: 16px; opacity: .85; }
 .ov-info { font-style: normal; font-size: 11px; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #64748b; display: inline-grid; place-items: center; cursor: help; }
 .ov-fleet-metric { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }

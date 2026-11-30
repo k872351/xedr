@@ -79,7 +79,9 @@ test('navigation shell leaves state and actions with the parent', () => {
   assert.match(app, /menuHover\.value = id !== 'overview'/)
   assert.match(app, /@toggle-pin="menuPinned = !menuPinned"/)
   assert.match(shell, /v-if="isAdmin"[^>]*@click="emit\('accounts'\)"/)
-  assert.match(app, /<ConsoleToastStack[^>]*@clear-error="clearErrorToast" @dismiss="dismissRespToast"/)
+  assert.match(app, /<ConsoleToastStack\b/)
+  assert.match(app, /@clear-error="clearErrorToast"/)
+  assert.match(app, /@dismiss="dismissRespToast"/)
 })
 
 test('overview is a single-page destination with an ATT&CK entry preserved in the header', () => {
@@ -159,10 +161,12 @@ test('host detail retains original asset selection and parent controls', () => {
 })
 
 test('shared pagination keeps each existing page size and page ownership', () => {
-  assert.equal((app.match(/<ConsoleListPager\b/g) || []).length, 4)
+  assert.equal((app.match(/<ConsoleListPager\b/g) || []).length, 5)
   for (const prefix of ['inv', 'dns', 'bh', 'evt']) {
     assert.ok(app.includes(`:page-size="${prefix}PageSize" :page-sizes="[10, 20, 50]" @size-change="${prefix}PageSize = $event; ${prefix}Page = 1" @page-change="${prefix}Page = $event"`))
   }
+  assert.ok(app.includes(':page-size="settingsRulesPageSize"'))
+  assert.ok(app.includes('@page-change="settingsRulesPage = $event"'))
 })
 
 test('accounts page keeps existing self-account protections and parent controls', () => {
@@ -176,12 +180,14 @@ test('accounts page keeps existing self-account protections and parent controls'
   assert.match(accounts, /ROLE_MATRIX/)
 })
 
-test('threat view splits intelligent analysis from attack story', () => {
-  assert.match(app, />智能分析</)
-  assert.match(app, /openThreatAi/)
-  assert.match(app, /threatTab === 'ai'/)
+test('threat view uses attack timeline without intelligent analysis tab', () => {
+  assert.match(app, /攻击时间线/)
+  assert.match(app, /threatTab === 'story'/)
+  assert.match(app, /loadAttackStory/)
   assert.match(app, /canRespond/)
-  assert.doesNotMatch(app, /智能分析 \/ 攻击故事/)
+  assert.doesNotMatch(app, /openThreatAi/)
+  assert.doesNotMatch(app, /threatTab === 'ai'/)
+  assert.doesNotMatch(app, />智能分析</)
 })
 
 test('overview uses standalone cards with the original navigation and collapse handlers', () => {

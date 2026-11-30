@@ -290,7 +290,7 @@ html[data-theme="dark"] .app .workspace { background-color: var(--bg) !important
 }
 .console-skel-line {
   height: 12px; border-radius: 6px;
-  background: linear-gradient(90deg, var(--line-2) 0%, #e4e9ef 40%, var(--line-2) 80%);
+  background: linear-gradient(90deg, var(--line-2) 0%, var(--line) 40%, var(--line-2) 80%);
   background-size: 200% 100%;
   animation: console-skel 1.2s ease-in-out infinite;
 }

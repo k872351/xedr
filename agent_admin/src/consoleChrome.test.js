@@ -11,10 +11,10 @@ test('safeRailIcon allows plain svg and rejects script/handlers', () => {
 })
 
 test('status tone mapping covers online/offline/warn/error aliases', async () => {
-  const { parse } = await import('vue/compiler-sfc')
-  const { readFileSync } = await import('node:fs')
-  const source = readFileSync(new URL('./ConsoleStatusTag.vue', import.meta.url), 'utf8')
-  const { descriptor, errors } = parse(source)
-  assert.deepEqual(errors, [])
-  assert.match(descriptor.scriptSetup.content, /online|offline|error|warn/)
+  const { statusToneClass } = await import('./consoleStatusTone.js')
+  assert.equal(statusToneClass('online'), 'status-online')
+  assert.equal(statusToneClass('offline'), 'status-offline')
+  assert.equal(statusToneClass('error'), 'status-error')
+  assert.equal(statusToneClass('warn'), 'status-warn')
+  assert.equal(statusToneClass('on'), 'status-online')
 })

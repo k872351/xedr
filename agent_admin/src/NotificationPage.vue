@@ -20,7 +20,7 @@ defineProps({ result: Object })
 </script>
 
 <style scoped>
-.panel { background: #fff; border: 1px solid #e4e7ec; border-radius: 12px; box-shadow: 0 4px 20px rgba(28,30,36,.06); overflow: hidden; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .panel.pad { padding: 18px 20px; }
 .settings :slotted(label) { display: block; font-weight: 600; font-size: 13px; }
 .settings :slotted(.row) { display: flex; gap: 8px; margin-top: 14px; }

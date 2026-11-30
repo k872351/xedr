@@ -35,11 +35,11 @@ defineProps({ items: { type: Array, required: true } })
   box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
   text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-elevated);
 }
-.host-card:hover { border-color: #f0b6a0; background: color-mix(in srgb, var(--accent-soft) 55%, #fff); }
+.host-card:hover { border-color: #f0b6a0; background: color-mix(in srgb, var(--accent-soft) 55%, var(--panel)); }
 .hc-top { display: flex; align-items: center; gap: 8px; }
 .hc-top b { flex: 1; font-size: 13px; text-align: left; }
 .hc-meta { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 11px; color: var(--muted); padding-left: 2px; overflow-wrap: anywhere; }
-.pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 9px; font-size: 11px; background: #eef1f6; color: var(--muted); font-weight: 600; }
+.pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 9px; font-size: 11px; background: var(--bg-elevated); color: var(--muted); font-weight: 600; }
 .muted { color: var(--muted); font-size: 11px; }
-.empty { padding: 16px 8px 28px; text-align: center; color: #98a2b3; font-size: 12.5px; line-height: 1.7; }
+.empty { padding: 16px 8px 28px; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
 </style>

@@ -10,8 +10,8 @@ test('release metadata preserves build evidence and parent download guard', () =
   assert.match(app, /windowsDownloadBlocked/)
   for (const field of ['exe_sha256', 'build_id', 'manifest_source_rev', 'effective_server_url', 'capabilities', 'reasons']) assert.ok(metadata.includes(`release.${field}`))
   assert.match(metadata, /<slot\s*\/>/)
-  assert.match(metadata, /MSI 尚未通过独立发布验收/)
-  assert.match(metadata, /当前分发格式：ZIP/)
+  assert.match(metadata, /当前分发格式：MSI/)
+  assert.match(metadata, /图形安装界面/)
 })
 
 test('release lookup failures are visible instead of silently disabling download', () => {
@@ -63,7 +63,7 @@ test('deployment downloads use platform-specific architecture routes', async (t)
   ])
   assert.deepEqual(filenames, [
     ...architectures.map(arch => `ForensicAgent_linux_${arch}.tar.gz`),
-    'ForensicAgent_windows_amd64.zip',
+    'ForensicAgent_windows_amd64.msi',
   ])
   await assert.rejects(downloadLinuxInstallPackage('invalid'), /Linux architecture/)
 })

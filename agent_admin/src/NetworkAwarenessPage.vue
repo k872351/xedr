@@ -602,10 +602,12 @@ watch([agentId, onlyNew, onlyExternal], () => analyze())
                   </td>
                   <td>
                     <div class="tag-stack">
+                      <span v-if="it.is_internal_scan" class="pill alert" :title="(it.internal_peers || []).slice(0, 12).join(', ')">内网扫描 {{ it.internal_peer_count || '' }}</span>
+                      <span v-if="it.rule_hit" class="pill alert" :title="(it.rule_hits || []).map((h) => h.title || h.rule_id).join(' · ')">规则</span>
                       <span v-if="it.ip_risk === 'alert'" class="pill alert">告警</span>
                       <span v-else-if="it.ip_risk === 'watch'" class="pill watch">关注</span>
                       <span v-if="it.is_new" class="pill new">新增</span>
-                      <span v-else class="pill">基线内</span>
+                      <span v-else-if="!it.is_internal_scan" class="pill">基线内</span>
                     </div>
                   </td>
                 </tr>
@@ -646,8 +648,18 @@ watch([agentId, onlyNew, onlyExternal], () => analyze())
               </div>
               <div class="kv"><em>风险</em>
                 <span class="pill" :class="riskClass(focusItem)">{{ focusItem.ip_risk_label || '正常' }}</span>
+                <span v-if="focusItem.rule_hit" class="pill alert">规则命中</span>
+                <span v-if="focusItem.is_internal_scan" class="pill alert">内网扫描</span>
                 <span v-if="focusItem.is_new" class="pill new">新增目的地</span>
-                <span v-else class="pill">基线内</span>
+                <span v-else-if="!focusItem.is_internal_scan" class="pill">基线内</span>
+              </div>
+              <div class="kv" v-if="focusItem.is_internal_scan">
+                <em>扫描目标</em>
+                <span>{{ focusItem.internal_peer_count || 0 }} 主机 · {{ focusItem.internal_port_count || 0 }} 端口</span>
+              </div>
+              <div class="cmd-block" v-if="focusItem.is_internal_scan && (focusItem.internal_peers || []).length">
+                <div class="cmd-hd"><h5>内网主机（节选）</h5></div>
+                <p class="summary mono">{{ (focusItem.internal_peers || []).slice(0, 40).join(', ') }}</p>
               </div>
               <div class="kv" v-if="focusItem.local"><em>本地端点</em><code>{{ focusItem.local }}</code></div>
               <div class="kv" v-if="focusItem.entity_id"><em>实体</em><code class="sm-break">{{ focusItem.entity_id }}</code></div>
@@ -734,22 +746,19 @@ watch([agentId, onlyNew, onlyExternal], () => analyze())
 }
 
 .na-card {
-  background: #fff;
-  border: 1px solid #e4ebf5;
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 .na-hero {
   display: flex; justify-content: space-between; gap: 16px; align-items: flex-end;
-  padding: 18px 20px; border-radius: 16px; border: 1px solid #e4ebf5;
-  background:
-    radial-gradient(900px 180px at 0% 0%, rgba(47,111,237,.10), transparent 55%),
-    linear-gradient(180deg, #f7faff 0%, #fff 70%);
+  padding: 18px 20px;
 }
 .eyebrow {
   margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em;
-  text-transform: uppercase; color: #2f6fed;
+  text-transform: uppercase; color: var(--accent-2);
 }
 .na-hero h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.03em; color: var(--ink, #101828); }
 .na-hero-copy p:last-child { margin: 0; max-width: 560px; color: #667085; font-size: 13px; line-height: 1.55; }
@@ -800,8 +809,8 @@ watch([agentId, onlyNew, onlyExternal], () => analyze())
 .na-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .na-kpis-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .banner.tip {
-  margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 12px;
-  background: #f5f8ff; color: #344054; border: 1px solid #e4ebf5;
+  margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 12px;
+  background: var(--accent-soft); color: var(--ink-2); border: 1px solid var(--line);
 }
 .kpi.overseas strong { color: #b54708; }
 .kpi.cloud strong { color: #6941c6; }
@@ -814,7 +823,7 @@ watch([agentId, onlyNew, onlyExternal], () => analyze())
 }
 button.kpi { cursor: pointer; }
 button.kpi:hover, button.kpi.on {
-  border-color: #93b4f5; box-shadow: 0 8px 24px rgba(47,111,237,.10); transform: translateY(-1px);
+  border-color: #f0b6a0; box-shadow: var(--shadow); transform: translateY(-1px);
 }
 .kpi.hot { background: linear-gradient(160deg, #fff8f0, #fff); }
 .kpi.http.on, .kpi.http:hover { border-color: #7ad3b8; box-shadow: 0 8px 24px rgba(14,124,102,.10); }
@@ -885,7 +894,7 @@ button.kpi:hover, button.kpi.on {
 }
 .rank.hot code { color: #b54708; font-weight: 700; }
 .rank .track { height: 7px; background: #eef2f7; border-radius: 999px; overflow: hidden; }
-.rank .track i { display: block; height: 100%; background: linear-gradient(90deg, #6b9aff, #2f6fed); border-radius: inherit; }
+.rank .track i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 65%, var(--panel)), var(--accent)); border-radius: inherit; }
 .rank.hot .track i { background: linear-gradient(90deg, #f7b27a, #e97815); }
 
 .na-detail-grid {
@@ -1012,7 +1021,7 @@ button.kpi:hover, button.kpi.on {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all;
 }
 .linkish {
-  border: 0; background: transparent; padding: 0; font: inherit; color: #2f6fed;
+  border: 0; background: transparent; padding: 0; font: inherit; color: var(--accent-2);
   cursor: pointer; text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   word-break: break-all;
 }

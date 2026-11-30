@@ -22,7 +22,7 @@ h1 { margin: 0; font-size: var(--fs-title, 22px); font-weight: 700; letter-spaci
 .desc { margin: 5px 0 0; color: var(--muted); font-size: var(--fs-meta, 12px); max-width: 72ch; line-height: 1.55; }
 .overview-header {
   border: 1px solid var(--line); border-left: 3px solid var(--accent);
-  background: #fff; color: var(--ink); box-shadow: var(--shadow);
+  background: var(--panel); color: var(--ink); box-shadow: var(--shadow);
 }
 .overview-header h1 { color: var(--ink); }
 .overview-header .desc { color: var(--muted); }

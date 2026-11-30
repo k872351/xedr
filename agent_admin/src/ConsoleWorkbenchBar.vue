@@ -55,7 +55,7 @@ const buildTag = computed(() => {
   min-height: 52px; padding: 0 6px;
   border-bottom: 1px solid var(--line); background: var(--panel);
   pointer-events: auto;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, .04);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 12%, transparent);
   transition: left .16s ease;
 }
 .wb.menu-open { left: 288px; }

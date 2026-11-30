@@ -1386,6 +1386,32 @@
                     </div>
                   </section>
 
+                  <section
+                    v-if="connectionInstancesOf(listEvidenceFlat, listEventEvidence).length"
+                    class="ed-card"
+                    :class="{ folded: edFold.net }"
+                  >
+                    <header class="ed-card-hd" @click="edFold.net = !edFold.net">
+                      <b>外联实例 ({{ connectionInstancesOf(listEvidenceFlat, listEventEvidence).length }})</b>
+                      <i>{{ edFold.net ? '+' : '−' }}</i>
+                    </header>
+                    <div v-show="!edFold.net" class="ed-card-bd">
+                      <div class="ed-beh">
+                        <article
+                          v-for="(c, i) in connectionInstancesOf(listEvidenceFlat, listEventEvidence)"
+                          :key="'net-' + i"
+                          class="ed-beh-row"
+                        >
+                          <span class="ed-file-ico">联</span>
+                          <div class="ed-beh-main">
+                            <b class="mono" :title="connectionInstanceLabel(c)">{{ connectionInstanceLabel(c) }}</b>
+                            <small>{{ connectionInstanceSub(c) }}</small>
+                          </div>
+                        </article>
+                      </div>
+                    </div>
+                  </section>
+
                   <section class="ed-card" :class="{ folded: edFold.alert }">
                     <header class="ed-card-hd" @click="edFold.alert = !edFold.alert">
                       <b>关键告警</b>
@@ -1517,18 +1543,16 @@
           <div class="tv-head-actions">
             <button v-if="canRespond" type="button" class="btn danger" :disabled="respBusy" @click="doResponse('kill_process')">结束进程</button>
             <button v-if="canRespond" type="button" class="btn" @click="threatTab = 'response'; loadRespCommands()">处置与跳转</button>
-            <button type="button" class="btn primary" :disabled="threatAiBusy" @click="openThreatAi">智能分析</button>
-            <button type="button" class="btn" @click="threatTab = 'story'; loadAttackStory()">攻击故事</button>
+            <button type="button" class="btn" @click="threatTab = 'story'; loadAttackStory()">攻击时间线</button>
             <button type="button" class="btn" @click="closeThreat">返回列表</button>
-            <span class="tv-act-hint">智能分析聚焦本条告警（并参考该主机近期证据）；攻击故事为规则串联</span>
+            <span class="tv-act-hint">攻击时间线按本机相关威胁与时间线事件串联</span>
           </div>
         </header>
 
         <div class="tv-tabs">
           <div class="tv-tab-list">
             <button type="button" class="tv-tab" :class="{ on: threatTab === 'graph' }" @click="threatTab = 'graph'">威胁视图</button>
-            <button type="button" class="tv-tab" :class="{ on: threatTab === 'ai' }" @click="openThreatAi">智能分析</button>
-            <button type="button" class="tv-tab" :class="{ on: threatTab === 'story' }" @click="threatTab = 'story'; loadAttackStory()">攻击故事</button>
+            <button type="button" class="tv-tab" :class="{ on: threatTab === 'story' }" @click="threatTab = 'story'; loadAttackStory()">攻击时间线</button>
             <button type="button" class="tv-tab" :class="{ on: threatTab === 'evidence' }" @click="threatTab = 'evidence'">证据详情</button>
             <button type="button" class="tv-tab" :class="{ on: threatTab === 'response' }" @click="threatTab = 'response'; loadRespCommands()">
               处置结果
@@ -1745,61 +1769,9 @@
             </div>
           </div>
 
-          <div class="tv-canvas ai-pane" v-show="threatTab === 'ai'">
-            <div class="panel-hd bare">
-              <h3>智能分析 · 当前告警</h3>
-              <div class="hunt-bar" style="margin:0">
-                <button type="button" class="btn sm primary" :disabled="threatAiBusy || !activeEvent?.agent_id" @click="runThreatAi(true)">
-                  {{ threatAiBusy ? (threatAiRefining ? '模型精炼中…' : '分析中…') : '重新分析' }}
-                </button>
-                <button type="button" class="btn sm" @click="goMenu('settings')">接入与模型</button>
-              </div>
-            </div>
-            <p class="hint" style="margin:0 0 10px">
-              聚焦<strong>当前告警</strong> <b>#{{ activeEvent?.id }}</b> {{ activeEvent?.title }}；附带该主机近期威胁/时间线作佐证，不是全舰队或全部告警扫描。
-            </p>
-            <p v-if="threatAiError" class="err-text">{{ threatAiError }}</p>
-            <p v-else-if="threatAiBusy && !threatAiResult" class="empty sm">正在围绕本条告警收集证据…</p>
-            <template v-else-if="threatAiResult?.result">
-              <p v-if="threatAiResult.result.focus_event?.note || threatAiResult.result.data_scope?.focus" class="hint sm" style="margin:0 0 8px">
-                {{ threatAiResult.result.focus_event?.note || threatAiResult.result.data_scope?.focus?.note || '已聚焦当前告警' }}
-              </p>
-              <div class="threat-ai-kpis">
-                <div><span>研判</span><b>{{ threatAiResult.result.verdict || threatAiResult.result.risk_level || '待复核' }}</b></div>
-                <div><span>风险</span><b>{{ threatAiResult.result.risk_level || '—' }} <em v-if="threatAiResult.result.risk_score != null">{{ threatAiResult.result.risk_score }}</em></b></div>
-                <div><span>模式</span><b>{{ threatAiResult.result.mode === 'llm' || threatAiResult.mode === 'llm' ? '大模型' : '启发式' }}{{ threatAiRefining ? ' · 精炼中' : '' }}</b></div>
-                <div><span>威胁数</span><b>{{ (threatAiResult.result.threat_events || []).length }}</b></div>
-              </div>
-              <div class="threat-ai-summary" v-if="threatAiSummary">
-                <label>摘要</label>
-                <pre>{{ threatAiSummary }}</pre>
-              </div>
-              <div class="threat-ai-pipe" v-if="(threatAiResult.result.pipeline || []).length">
-                <label>调查流水线</label>
-                <ol>
-                  <li v-for="(p, i) in threatAiResult.result.pipeline.slice(0, 6)" :key="i">
-                    <b>{{ p.stage || p.name || ('步骤 ' + (i + 1)) }}</b>
-                    <span>{{ p.goal || p.output || p.summary || '' }}</span>
-                  </li>
-                </ol>
-              </div>
-              <div class="threat-ai-think" v-if="(threatAiResult.result.thinking_chain || []).length">
-                <label>思维链（节选）</label>
-                <ul>
-                  <li v-for="(s, i) in threatAiResult.result.thinking_chain.slice(0, 5)" :key="i">
-                    <b>{{ s.title || s.stage || ('步骤 ' + (i + 1)) }}</b>
-                    <span>{{ s.observation || s.reasoning || s.hypothesis || s.clue || '' }}</span>
-                  </li>
-                </ul>
-              </div>
-              <p class="hint">完整主机级报告可在分析完成后对照本告警进程链与攻击故事核对。</p>
-            </template>
-            <p v-else class="empty">点「智能分析」对本主机告警做研判；未配置模型时仅跑启发式。</p>
-          </div>
-
           <div class="tv-canvas story-pane" v-show="threatTab === 'story'">
             <div class="panel-hd bare">
-              <h3>攻击故事链</h3>
+              <h3>攻击时间线</h3>
               <button type="button" class="btn sm" @click="loadAttackStory">刷新</button>
             </div>
             <div v-if="storyTech.length" class="story-techs">
@@ -1824,7 +1796,7 @@
                 </div>
               </article>
             </div>
-            <p v-else class="empty">暂无故事节点；主机有时间线或威胁事件后将自动串联。</p>
+            <p v-else class="empty">暂无时间线节点；主机有相关威胁或时间线事件后将自动串联。</p>
             <div v-if="relatedPayload?.edges?.length || relatedPayload?.items?.length" class="panel pad" style="margin-top:12px">
               <h4>载荷关联边</h4>
               <p v-if="relatedPayload.payload_key" class="mono sm muted">key {{ relatedPayload.payload_key }}</p>
@@ -1967,6 +1939,26 @@
               <div v-if="!(evidenceCommandLine || evidenceFlat.script_block)" class="tvs-cmd-actions">
                 <button type="button" class="btn-text sm" @click="jumpThreatTimelineWindow">同主机 ±5 分钟时间线</button>
                 <button type="button" class="btn-text sm" @click="huntFromEmptyCmd">按 PID/进程名狩猎</button>
+              </div>
+            </div>
+
+            <div
+              v-if="connectionInstancesOf(evidenceFlat, eventEvidence).length"
+              class="tvs-sec"
+            >
+              <h4>外联实例 ({{ connectionInstancesOf(evidenceFlat, eventEvidence).length }})</h4>
+              <div class="ed-beh">
+                <article
+                  v-for="(c, i) in connectionInstancesOf(evidenceFlat, eventEvidence)"
+                  :key="'tv-net-' + i"
+                  class="ed-beh-row"
+                >
+                  <span class="ed-file-ico">联</span>
+                  <div class="ed-beh-main">
+                    <b class="mono" :title="connectionInstanceLabel(c)">{{ connectionInstanceLabel(c) }}</b>
+                    <small>{{ connectionInstanceSub(c) }}</small>
+                  </div>
+                </article>
               </div>
             </div>
 
@@ -2294,7 +2286,7 @@
                 </select>
               </label>
             </div>
-            <p class="hint">ZIP 含 <code>ForensicAgent-Setup.exe</code> / <code>install.vbs</code>，安装后注册服务并回连平台。</p>
+            <p class="hint">x64 直接下载 <code>.msi</code>。双击后出现图形安装界面：勾选协议，点「安装」。</p>
             <p v-if="releaseLoadError" class="err-text" role="alert">无法读取发布状态：{{ releaseLoadError }}</p>
             <p v-else-if="!release" class="hint" role="status">正在读取发布状态…</p>
             <ReleaseMetadata :release="release" :label="releaseLabel">
@@ -2310,9 +2302,9 @@
               </div>
             </ReleaseMetadata>
             <ol class="deploy-steps-inline">
-              <li>解压后以管理员运行 <code>install.vbs</code> 或 <code>ForensicAgent-Setup.exe</code></li>
-              <li>查看 <code>install.log</code>；服务 <code>ForensicAgent</code> 自动启动</li>
-              <li>升级请覆盖安装完整包；卸载用 <code>uninstall.bat</code></li>
+              <li>双击下载的 <code>.msi</code>，在 UAC 提示中选择「是」</li>
+              <li>勾选「我已阅读并同意服务协议」，需要时可展开安装路径，再点「安装」</li>
+              <li>完成后在控制台确认终端上线；卸载走「程序和功能」</li>
             </ol>
           </article>
 
@@ -2394,11 +2386,19 @@
 
       <!-- ========== Agent 规则管理 ========== -->
       <section v-else-if="page === 'rules'" class="page rules-page">
-        <ConsolePageHeader title="Agent 规则" description="检出规则 / 异常文件规则 / 日志规则 / 内存 YARA / 告警加白。异常文件规则保存后 sync 下发，可在「异常文件」页验证命中。">
+        <ConsolePageHeader title="Agent 规则" description="检出规则 / 异常进程 / 异常外联 / 异常文件 / 日志规则 / 内存 YARA / 告警加白。专项规则保存后可在对应调查页验证命中。">
           <div class="hd-right">
             <template v-if="rulesSection === 'detect'">
               <button type="button" class="btn" @click="loadRules">刷新</button>
               <button type="button" class="btn primary" @click="startCreateRule">新增规则</button>
+            </template>
+            <template v-else-if="rulesSection === 'abproc'">
+              <button type="button" class="btn" @click="loadRules">刷新</button>
+              <button type="button" class="btn primary" @click="startCreateAbprocRule">新增异常进程规则</button>
+            </template>
+            <template v-else-if="rulesSection === 'abnet'">
+              <button type="button" class="btn" @click="loadRules">刷新</button>
+              <button type="button" class="btn primary" @click="startCreateAbnetRule">新增异常外联规则</button>
             </template>
             <template v-else-if="rulesSection === 'abfile'">
               <button type="button" class="btn" @click="loadRules">刷新</button>
@@ -2439,6 +2439,28 @@
           >
             检出规则
             <span class="rules-tab-meta">{{ detectRulesCount }} 条</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="rules-tab"
+            :class="{ on: rulesSection === 'abproc' }"
+            :aria-selected="rulesSection === 'abproc'"
+            @click="rulesSection = 'abproc'; loadRules()"
+          >
+            异常进程规则
+            <span class="rules-tab-meta">{{ abprocRules.length }} 条</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="rules-tab"
+            :class="{ on: rulesSection === 'abnet' }"
+            :aria-selected="rulesSection === 'abnet'"
+            @click="rulesSection = 'abnet'; loadRules()"
+          >
+            异常外联规则
+            <span class="rules-tab-meta">{{ abnetRules.length }} 条</span>
           </button>
           <button
             type="button"
@@ -2660,11 +2682,11 @@
               <div class="rules-filter-row">
                 <span class="rules-toolbar-label">筛选</span>
                 <div class="chip-row rules-filter-chips">
-                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'all' }" @click="rulesFilter = 'all'">全部</button>
-                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'sensor' }" @click="rulesFilter = 'sensor'">内置传感器</button>
-                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'windows' }" @click="rulesFilter = 'windows'">Windows 规则</button>
-                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'linux' }" @click="rulesFilter = 'linux'">Linux 规则 <small>{{ linuxRuleCount }}</small></button>
-                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'elastic' }" @click="rulesFilter = 'elastic'">Elastic</button>
+                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'all' }" @click="rulesFilter = 'all'">全部 <small>{{ rulesFilterCounts.all }}</small></button>
+                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'sensor' }" @click="rulesFilter = 'sensor'">内置传感器 <small>{{ rulesFilterCounts.sensor }}</small></button>
+                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'windows' }" @click="rulesFilter = 'windows'">Windows 规则 <small>{{ rulesFilterCounts.windows }}</small></button>
+                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'linux' }" @click="rulesFilter = 'linux'">Linux 规则 <small>{{ rulesFilterCounts.linux }}</small></button>
+                  <button type="button" class="chip-btn" :class="{ on: rulesFilter === 'elastic' }" @click="rulesFilter = 'elastic'">Elastic <small>{{ rulesFilterCounts.elastic }}</small></button>
                 </div>
               </div>
               <p v-if="rulesFilter === 'linux'" class="hint linux-rule-review-note">规则启用状态不等于误报已验证。请结合实际业务证据人工复核告警；缺少误报说明或参考资料不代表规则错误。</p>
@@ -2949,6 +2971,316 @@
                 <button type="button" class="btn" @click="cancelRuleForm">取消</button>
               </div>
             </template>
+          </aside>
+        </div>
+
+        <div v-show="rulesSection === 'abproc'" class="rules-layout">
+          <div class="panel fill">
+            <div class="abfile-result-note" role="note">
+              <span>可组合「父进程 / 子进程 / 路径 / 命令行 / 用户 / 提权」等条件；命中标注在「异常进程」调查页。</span>
+              <button type="button" class="btn sm" @click="goMenu('lineage-risk')">查看异常进程</button>
+            </div>
+            <div class="panel-hd">
+              <h3>异常进程规则 ({{ abprocRules.length }})</h3>
+              <span class="meta">匹配血缘根进程、父子关系与信号摘要</span>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>启用</th>
+                    <th>标题</th>
+                    <th>严重级别</th>
+                    <th>父/子进程</th>
+                    <th>特征</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="r in abprocRules"
+                    :key="r.id"
+                    class="row-click"
+                    :class="{ on: editingRule?.id === r.id }"
+                    @click="startEditRule(r)"
+                  >
+                    <td @click.stop>
+                      <input type="checkbox" :checked="r.enabled !== false" @change="toggleRule(r, $event.target.checked)" />
+                    </td>
+                    <td>{{ r.title }}</td>
+                    <td><span class="sev" :data-s="r.severity">{{ sevLabel(r.severity) }}</span></td>
+                    <td class="mono muted">
+                      <span v-if="r.parent_name_contains">父:{{ r.parent_name_contains }}</span>
+                      <span v-if="r.parent_name_contains && r.child_name_contains"> · </span>
+                      <span v-if="r.child_name_contains">子:{{ r.child_name_contains }}</span>
+                      <span v-if="!r.parent_name_contains && !r.child_name_contains">—</span>
+                    </td>
+                    <td class="mono muted">{{ (r.patterns || []).filter(p => p && p !== '*').slice(0, 2).join(' · ') || (r.process_name_contains || '—') }}</td>
+                    <td>
+                      <button type="button" class="btn-text sm" @click.stop="startEditRule(r)">编辑</button>
+                      <button v-if="isAdmin" type="button" class="btn-text sm danger" @click.stop="removeRule(r)">删除</button>
+                    </td>
+                  </tr>
+                  <tr v-if="!abprocRules.length">
+                    <td colspan="6" class="empty">暂无异常进程规则，点右上角「新增异常进程规则」</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <aside class="panel rule-editor" v-if="ruleCreating || (editingRule && isAbprocRule(editingRule))">
+            <div class="panel-hd bare">
+              <h3>{{ ruleCreating ? '新增异常进程规则' : '编辑异常进程规则' }}</h3>
+            </div>
+            <div class="rule-form">
+              <label>
+                <span>标题 *</span>
+                <input v-model="ruleForm.title" class="field" placeholder="例如：Office 拉起可疑脚本宿主" />
+              </label>
+              <label>
+                <span>严重级别</span>
+                <select v-model="ruleForm.severity" class="field">
+                  <option value="critical">严重</option>
+                  <option value="high">高危</option>
+                  <option value="medium">中危</option>
+                  <option value="low">低危</option>
+                </select>
+              </label>
+              <label>
+                <span>进程名包含（可选，逗号分隔）</span>
+                <input v-model="ruleForm.processNameContains" class="field" placeholder="powershell.exe, pwsh.exe" />
+              </label>
+              <label>
+                <span>父进程名包含（可选）</span>
+                <input v-model="ruleForm.parentNameContains" class="field" placeholder="winword.exe, excel.exe, outlook.exe" />
+              </label>
+              <label>
+                <span>子进程名包含（可选，血缘树内任一子进程）</span>
+                <input v-model="ruleForm.childNameContains" class="field" placeholder="cmd.exe, powershell.exe, mshta.exe" />
+              </label>
+              <label>
+                <span>用户包含（可选）</span>
+                <input v-model="ruleForm.userContains" class="field" placeholder="例如 SYSTEM 或 DOMAIN\\" />
+              </label>
+              <label>
+                <span>路径前缀（可选，限制进程路径范围）</span>
+                <input v-model="ruleForm.pathPrefixesText" class="field" placeholder="C:\Users\Public\  或  \\Temp\\" />
+              </label>
+              <label>
+                <span>签名条件</span>
+                <select v-model="ruleForm.signedFilter" class="field">
+                  <option value="">不限</option>
+                  <option value="unsigned">仅未签名</option>
+                  <option value="signed">仅有效签名</option>
+                </select>
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.elevatedOnly" /> 仅匹配已提权 / High·System 完整性
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.requireUnsignedModule" /> 仅匹配血缘内出现「未签名已加载模块」的进程
+              </label>
+              <p class="hint sm" style="margin:0 0 8px">依赖时间线里的 ImageLoad / 未签名 DLL 信号；有模块加载告警后才会命中。</p>
+              <div class="form-lab">
+                <span>匹配字段（特征扫描范围）</span>
+                <div class="chip-row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+                  <button
+                    v-for="f in ABPROC_FIELD_OPTS"
+                    :key="f"
+                    type="button"
+                    class="chip-btn"
+                    :class="{ on: fieldsSet.has(f) }"
+                    @click="toggleField(f)"
+                  >{{ COL_LABELS[f] || f }}</button>
+                </div>
+                <input v-model="ruleForm.fieldsText" class="field" style="margin-top:8px" placeholder="name,path,command_line,parent_name,child_names" />
+              </div>
+              <label>
+                <span>匹配特征（一行一条；可填 * 仅靠上方约束）</span>
+                <textarea v-model="ruleForm.patternsText" class="field area" rows="4" placeholder="-enc&#10;DownloadString&#10;\\Temp\\" />
+              </label>
+              <label>
+                <span>排除特征（可选，命中后放弃）</span>
+                <textarea v-model="ruleForm.excludePatternsText" class="field area" rows="2" placeholder="WindowsPowerShell\\v1.0\\Modules" />
+              </label>
+              <label>
+                <span>匹配方式</span>
+                <select v-model="ruleForm.match" class="field">
+                  <option value="substring">子串</option>
+                  <option value="regex">正则</option>
+                  <option value="exact">精确</option>
+                </select>
+              </label>
+              <label>
+                <span>说明</span>
+                <input v-model="ruleForm.note" class="field" placeholder="可选" />
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.enabled" /> 启用
+              </label>
+              <p v-if="ruleFormError" class="err-text">{{ ruleFormError }}</p>
+              <div class="row rule-editor-actions">
+                <button type="button" class="btn primary" :disabled="ruleSaving" @click="saveRuleForm">
+                  {{ ruleSaving ? '保存中…' : '保存' }}
+                </button>
+                <button type="button" class="btn" @click="cancelRuleForm">取消</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <div v-show="rulesSection === 'abnet'" class="rules-layout">
+          <div class="panel fill">
+            <div class="abfile-result-note" role="note">
+              <span>可组合「进程 / 端口 / 域名 / 路径 / 仅新增·境外」等条件；命中标注在「异常外联」并优先排序。</span>
+              <button type="button" class="btn sm" @click="goMenu('network-awareness')">查看异常外联</button>
+            </div>
+            <div class="panel-hd">
+              <h3>异常外联规则 ({{ abnetRules.length }})</h3>
+              <span class="meta">匹配新增外联与 HTTP 请求</span>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>启用</th>
+                    <th>标题</th>
+                    <th>严重级别</th>
+                    <th>端口/进程</th>
+                    <th>特征</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="r in abnetRules"
+                    :key="r.id"
+                    class="row-click"
+                    :class="{ on: editingRule?.id === r.id }"
+                    @click="startEditRule(r)"
+                  >
+                    <td @click.stop>
+                      <input type="checkbox" :checked="r.enabled !== false" @change="toggleRule(r, $event.target.checked)" />
+                    </td>
+                    <td>{{ r.title }}</td>
+                    <td><span class="sev" :data-s="r.severity">{{ sevLabel(r.severity) }}</span></td>
+                    <td class="mono muted">
+                      <span v-if="(r.remote_ports || []).length">:{{ (r.remote_ports || []).slice(0, 3).join(',') }}</span>
+                      <span v-if="(r.remote_ports || []).length && r.process_name_contains"> · </span>
+                      <span v-if="r.process_name_contains">{{ r.process_name_contains }}</span>
+                      <span v-if="!(r.remote_ports || []).length && !r.process_name_contains">—</span>
+                    </td>
+                    <td class="mono muted">{{ (r.patterns || []).filter(p => p && p !== '*').slice(0, 2).join(' · ') || '—' }}</td>
+                    <td>
+                      <button type="button" class="btn-text sm" @click.stop="startEditRule(r)">编辑</button>
+                      <button v-if="isAdmin" type="button" class="btn-text sm danger" @click.stop="removeRule(r)">删除</button>
+                    </td>
+                  </tr>
+                  <tr v-if="!abnetRules.length">
+                    <td colspan="6" class="empty">暂无异常外联规则，点右上角「新增异常外联规则」</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <aside class="panel rule-editor" v-if="ruleCreating || (editingRule && isAbnetRule(editingRule))">
+            <div class="panel-hd bare">
+              <h3>{{ ruleCreating ? '新增异常外联规则' : '编辑异常外联规则' }}</h3>
+            </div>
+            <div class="rule-form">
+              <label>
+                <span>标题 *</span>
+                <input v-model="ruleForm.title" class="field" placeholder="例如：脚本进程访问非常用端口" />
+              </label>
+              <label>
+                <span>严重级别</span>
+                <select v-model="ruleForm.severity" class="field">
+                  <option value="critical">严重</option>
+                  <option value="high">高危</option>
+                  <option value="medium">中危</option>
+                  <option value="low">低危</option>
+                </select>
+              </label>
+              <label>
+                <span>发起进程名包含（可选）</span>
+                <input v-model="ruleForm.processNameContains" class="field" placeholder="powershell.exe, cmd.exe, wscript.exe" />
+              </label>
+              <label>
+                <span>父进程名包含（可选）</span>
+                <input v-model="ruleForm.parentNameContains" class="field" placeholder="winword.exe, excel.exe" />
+              </label>
+              <label>
+                <span>远程端口（可选，逗号分隔精确匹配）</span>
+                <input v-model="ruleForm.remotePortsText" class="field" placeholder="4444, 8080, 8443" />
+              </label>
+              <label>
+                <span>进程路径前缀（可选）</span>
+                <input v-model="ruleForm.pathPrefixesText" class="field" placeholder="C:\Users\  或  \\Temp\\" />
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.onlyNew" /> 仅匹配「新增」外联
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.onlyOverseas" /> 仅匹配境外 IP
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.onlyInternal" /> 仅匹配内网（私网 IP）连接
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.internalScan" /> 检测「单进程对多个内网主机」扫描
+              </label>
+              <label v-if="ruleForm.internalScan">
+                <span>最少内网主机数（默认 8）</span>
+                <input v-model.number="ruleForm.minInternalHosts" type="number" min="2" max="256" class="field" placeholder="8" />
+              </label>
+              <p v-if="ruleForm.internalScan" class="hint sm" style="margin:0 0 8px">
+                观察窗内同一进程连向 ≥N 个不同内网 IP 时聚合命中；不受异常外联页「仅外网」筛选影响。
+              </p>
+              <div class="form-lab">
+                <span>匹配字段（特征扫描范围）</span>
+                <div class="chip-row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+                  <button
+                    v-for="f in ABNET_FIELD_OPTS"
+                    :key="f"
+                    type="button"
+                    class="chip-btn"
+                    :class="{ on: fieldsSet.has(f) }"
+                    @click="toggleField(f)"
+                  >{{ COL_LABELS[f] || f }}</button>
+                </div>
+                <input v-model="ruleForm.fieldsText" class="field" style="margin-top:8px" placeholder="remote_ip,host,dest_key,url,process_name,remote_port" />
+              </div>
+              <label>
+                <span>匹配特征（一行一条；IP / 域名 / URL 片段；可填 *）</span>
+                <textarea v-model="ruleForm.patternsText" class="field area" rows="4" placeholder="evil.example.com&#10;ngrok.io&#10;/gate.php" />
+              </label>
+              <label>
+                <span>排除特征（可选）</span>
+                <textarea v-model="ruleForm.excludePatternsText" class="field area" rows="2" placeholder="microsoft.com, windowsupdate" />
+              </label>
+              <label>
+                <span>匹配方式</span>
+                <select v-model="ruleForm.match" class="field">
+                  <option value="substring">子串</option>
+                  <option value="regex">正则</option>
+                  <option value="exact">精确</option>
+                </select>
+              </label>
+              <label>
+                <span>说明</span>
+                <input v-model="ruleForm.note" class="field" placeholder="可选" />
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" v-model="ruleForm.enabled" /> 启用
+              </label>
+              <p v-if="ruleFormError" class="err-text">{{ ruleFormError }}</p>
+              <div class="row rule-editor-actions">
+                <button type="button" class="btn primary" :disabled="ruleSaving" @click="saveRuleForm">
+                  {{ ruleSaving ? '保存中…' : '保存' }}
+                </button>
+                <button type="button" class="btn" @click="cancelRuleForm">取消</button>
+              </div>
+            </div>
           </aside>
         </div>
 
@@ -4672,7 +5004,7 @@ import { useThreatCases } from './composables/useThreatCases.js'
 import { useResponseOps } from './composables/useResponseOps.js'
 import PlatformExtras from './PlatformExtras.vue'
 import { graphParentChain } from './graphParentChain.js'
-import { filterAgentRules, filterSettingsRules, groupAgentRules, isAbfileRule, isElasticRule, isLinuxRule, linuxRuleCountsOf, ruleBulkTargets } from './agentRulesHelpers.js'
+import { filterAgentRules, filterSettingsRules, groupAgentRules, isAbfileRule, isAbprocRule, isAbnetRule, isSpecialTabRule, isElasticRule, isLinuxRule, rulesFilterCountsOf, ruleBulkTargets } from './agentRulesHelpers.js'
 import {
   healthChips as fleetHealthChips,
   captureStatusOf as fleetCaptureStatusOf,
@@ -5685,17 +6017,6 @@ const iocLibPreviewOffset = ref(0)
 const iocLibPreviewTotal = ref(0)
 const iocLibPreviewDbTotal = ref(0)
 const iocLibPreviewBusy = ref(false)
-const threatAiBusy = ref(false)
-const threatAiRefining = ref(false)
-const threatAiResult = ref(null)
-const threatAiError = ref('')
-const threatAiSummary = computed(() => {
-  const r = threatAiResult.value?.result || {}
-  const md = r.markdown || r.summary || r.abstract || ''
-  if (md) return String(md).slice(0, 2400)
-  const report = r.report || {}
-  return String(report.abstract || report.summary || '').slice(0, 2400)
-})
 const iocLookupQ = ref('')
 const iocLookupType = ref('')
 const iocLookupHits = ref([])
@@ -5881,10 +6202,12 @@ const rulesFilter = ref('all') // all | sensor | windows | linux | elastic
 const rulesBulkBusy = ref(false)
 const settingsRulesFilter = ref('all')
 const abfileRules = computed(() => (agentRules.value || []).filter(isAbfileRule))
-const detectRulesCount = computed(() => (agentRules.value || []).filter((r) => !isAbfileRule(r)).length)
+const abprocRules = computed(() => (agentRules.value || []).filter(isAbprocRule))
+const abnetRules = computed(() => (agentRules.value || []).filter(isAbnetRule))
+const detectRulesCount = computed(() => (agentRules.value || []).filter((r) => !isSpecialTabRule(r)).length)
 const filteredAgentRules = computed(() => filterAgentRules(agentRules.value, rulesFilter.value))
 const groupedAgentRules = computed(() => groupAgentRules(filteredAgentRules.value))
-const linuxRuleCount = computed(() => linuxRuleCountsOf(agentRules.value).total)
+const rulesFilterCounts = computed(() => rulesFilterCountsOf(agentRules.value))
 const ruleStatsItems = computed(() => {
   const fromStats = ruleStats.value?.items
   if (Array.isArray(fromStats) && fromStats.length) return fromStats
@@ -5972,6 +6295,9 @@ const SERVER_DETECTION_UI_KEYS = ['evm_ingest', 'elastic_evm_ingest', 'lolbin_in
 const ruleForm = ref(emptyRuleForm())
 let timer = null
 
+const ABPROC_FIELD_OPTS = ['name', 'path', 'command_line', 'parent_name', 'child_names', 'user', 'summary']
+const ABNET_FIELD_OPTS = ['remote_ip', 'host', 'dest_key', 'url', 'process_name', 'process_path', 'remote_port', 'summary']
+
 function emptyRuleForm() {
   return {
     title: '',
@@ -5979,10 +6305,23 @@ function emptyRuleForm() {
     modules: ['process'],
     fieldsText: 'path,command_line,name',
     patternsText: '',
+    excludePatternsText: '',
     fileExts: [],
     fileExtsText: '',
     signedFilter: '',
     pathPrefixesText: '',
+    processNameContains: '',
+    parentNameContains: '',
+    childNameContains: '',
+    userContains: '',
+    remotePortsText: '',
+    elevatedOnly: false,
+    requireUnsignedModule: false,
+    onlyNew: false,
+    onlyOverseas: false,
+    onlyInternal: false,
+    internalScan: false,
+    minInternalHosts: 8,
     match: 'substring',
     enabled: true,
     note: '',
@@ -6873,7 +7212,10 @@ function describeEvidence(ev) {
     return out({ edge: '清空日志', title: 'Windows 安全日志', sub: `日志被清空（事件 ${ev.event_id || 1102}）`, matched: `event_id=${ev.event_id || 1102}`, rows: [row('日志通道', ev.channel || 'Security'), row('事件 ID', ev.event_id)] })
   }
   if (Array.isArray(ev.failed) && ev.failed.length) {
-    const names = ev.failed.map((f) => f.title || f.id).filter(Boolean).join('；')
+    const names = ev.failed.map((f) => {
+      const t = f.title || f.id
+      return t ? `未通过：${t}` : ''
+    }).filter(Boolean).join('；')
     return out({
       edge: '合规检查',
       title: `SCA ${ev.count || ev.failed.length} 项未通过`,
@@ -6882,22 +7224,30 @@ function describeEvidence(ev) {
       rows: ev.failed.slice(0, 12).map((f) => row(f.title || f.id, `${f.status || 'fail'} · ${f.id || ''}`.trim())),
     })
   }
-  if (et === 'ptm_hit' || et === 'evm_hit') {
+  if (et === 'ptm_hit' || et === 'evm_hit' || et === 'sequence_hit' || Array.isArray(ev.steps)) {
     const chain = Array.isArray(ev.chain) ? ev.chain : []
+    const steps = Array.isArray(ev.steps) ? ev.steps : []
     const trigger = ev.trigger && typeof ev.trigger === 'object' ? ev.trigger : null
-    const chunks = chain.length ? chain : (trigger ? [trigger] : [])
+    const chunks = chain.length ? chain : (steps.length ? steps : (trigger ? [trigger] : []))
     const first = chunks[0] || ev
-    const matched = String(ev.matched || '').trim()
+    const matched = String(ev.matched || ev.chain_summary || '').trim()
       || chunks.map((c, i) => {
         const s = c.summary || c.etype || ''
         const rk = c.reg_key || c.key || c.path || ''
         return `${i + 1}) ${rk && !String(s).includes(rk) ? `${rk} ${s}` : (s || rk)}`.trim()
       }).filter(Boolean).join(' | ')
       || String(ev.source_summary || first.summary || '')
-    const regPath = first.reg_key || first.key || (String(first.etype || '').startsWith('registry') ? first.path : '')
+    const regPath = first.reg_key || first.key
+      || (String(first.etype || '').startsWith('registry') || /注册表/.test(String(first.summary || '')) ? first.path : '')
+    const hitName = first.process_name || first.name || baseName(first.path) || baseName(regPath)
+      || ev.rule_title || ev.title || '行为序列'
+    const edge = et === 'sequence_hit' || Array.isArray(ev.steps)
+      ? '行为序列'
+      : (et === 'ptm_hit' ? '行为序列 PTM' : '规则命中 EVM')
     return out({
-      edge: et === 'ptm_hit' ? '行为序列 PTM' : '规则命中 EVM',
-      title: ev.rule_title || ev.title || '检测规则',
+      edge,
+      actor: actorOf(first.process_name || first.name, first.pid, first.path && !String(first.path).startsWith('HK') ? first.path : ''),
+      title: hitName,
       sub: matched.slice(0, 200),
       matched,
       rows: [
@@ -6905,25 +7255,32 @@ function describeEvidence(ev) {
         row('规则标题', ev.rule_title || ev.title),
         row('规则来源', ev.rule_source),
         row('来源事件类型', ev.source_etype || first.etype),
-        row('时间线摘要', ev.source_summary || first.summary),
+        row('时间线摘要', ev.source_summary || first.summary || ev.chain_summary),
         row('注册表路径', regPath, true),
         row('值名称', first.value_name, true),
         row('值内容', first.value, true),
         row('进程', first.name || first.process_name),
         row('PID', first.pid),
         row('命令行', first.command_line || ev.command_line, true),
-        row('远程地址', first.remote || first.remote_ip || ev.remote, true),
-        row('域名', first.domain || ev.domain, true),
-        row('本地地址', first.local || ev.local, true),
-        row('协议', first.proto || ev.proto),
-        row('路径', first.path || ev.path, true),
-        ...(chunks.length > 1
+        row('远程地址', ev.remote || chunks.map((c) => c.remote || c.remote_ip).find(Boolean) || first.remote || first.remote_ip, true),
+        row('域名', ev.domain || chunks.map((c) => c.domain).find(Boolean) || first.domain, true),
+        row('本地地址', ev.local || chunks.map((c) => c.local).find(Boolean) || first.local, true),
+        row('协议', ev.proto || chunks.map((c) => c.proto || c.protocol).find(Boolean) || first.proto),
+        row('路径', (!regPath && (first.path || ev.path)) || '', true),
+        ...(chunks.length
           ? chunks.flatMap((c, i) => [
             row(`序列 ${i + 1} 类型`, c.etype),
             row(`序列 ${i + 1} 摘要`, c.summary),
-            row(`序列 ${i + 1} 对象`, c.reg_key || c.key || c.path || c.remote, true),
+            row(`序列 ${i + 1} 对象`, c.reg_key || c.key || c.path || c.remote || c.remote_ip || c.domain, true),
+            row(`序列 ${i + 1} 进程`, c.process_name || c.name || (c.pid != null ? `PID ${c.pid}` : '')),
           ])
           : []),
+        ...((Array.isArray(ev.connections) ? ev.connections : (Array.isArray(ev.instances) ? ev.instances : []))
+          .slice(0, 12)
+          .flatMap((c, i) => [
+            row(`外联 ${i + 1}`, c.remote || c.remote_ip || c.domain || c.summary, true),
+            row(`外联 ${i + 1} 进程`, c.process_name || c.name || (c.pid != null ? `PID ${c.pid}` : '')),
+          ])),
       ],
     })
   }
@@ -6979,6 +7336,141 @@ function describeEvidence(ev) {
       ],
     })
   }
+  if (et === 'log_rule_hit' || ev.matcher === 'log_rules' || (ev.rule_id && String(ev.rule_id).startsWith('logrules'))) {
+    const evidenceText = typeof ev.evidence === 'string' ? ev.evidence : ''
+    const matched = String(ev.matched || evidenceText || ev.message || '').trim()
+    const fromMatched = matched.match(/(?:进程创建|文件创建|外联)[^:：]*[:：]\s*([^\s·]+)/i)
+    const title = ev.rule_title || (fromMatched && fromMatched[1]) || baseName(ev.path) || '日志规则命中'
+    return out({
+      edge: '日志规则',
+      actor: actorOf(ev.process_name || (fromMatched && fromMatched[1]), ev.pid, ev.path),
+      title,
+      sub: matched.slice(0, 200),
+      matched,
+      rows: [
+        row('规则', ev.rule_title || ev.rule_id, true),
+        row('匹配特征', matched, true),
+        row('证据摘要', evidenceText, true),
+        row('消息', ev.message, true),
+        row('通道', ev.channel),
+        row('事件 ID', ev.event_id),
+        row('级别', ev.level),
+        row('进程', ev.process_name),
+        row('路径', ev.path, true),
+      ],
+    })
+  }
+  if (et === 'win_bits' || ev.job_name || /bits/i.test(String(ev.source || ''))) {
+    const matched = String(ev.matched || ev.job_name || ev.summary || '').trim()
+    return out({
+      edge: 'BITS 传输',
+      title: ev.job_name || matched || 'BITS 任务',
+      sub: matched.slice(0, 200),
+      matched,
+      rows: [
+        row('任务名', ev.job_name, true),
+        row('所有者', ev.owner),
+        row('远程 URL', ev.remote_url, true),
+        row('本地路径', ev.local_path || ev.payload_path, true),
+        row('摘要', ev.summary),
+        row('规则', ev.rule_title || ev.rule_id),
+      ],
+    })
+  }
+  if (/^win_(logon|logoff|explicit|account|password|group|special|audit)/.test(et) || (ev.user && ev.domain && !ev.path && !ev.command_line)) {
+    const matched = String(ev.matched || ev.summary || '').trim()
+    const who = ev.user || ev.member || ev.target || '账号'
+    return out({
+      edge: /logon/.test(et) ? '登录' : (/group/.test(et) ? '组变更' : '账号事件'),
+      title: who,
+      sub: matched.slice(0, 200) || [ev.domain, ev.logon_type != null ? `type=${ev.logon_type}` : ''].filter(Boolean).join(' · '),
+      matched: matched || who,
+      rows: [
+        row('用户', ev.user),
+        row('域', ev.domain),
+        row('登录类型', ev.logon_type),
+        row('成员', ev.member),
+        row('组', ev.group),
+        row('来源 IP', ev.ip),
+        row('摘要', ev.summary || matched),
+        row('规则', ev.rule_title || ev.rule_id),
+      ],
+    })
+  }
+  if (/^win_service/.test(et) || ev.service_name || ev.service_exe || (ev.service && (ev.from || ev.to))) {
+    const title = ev.service_name || ev.name || baseName(ev.service_exe || ev.image || ev.path) || ev.service || '服务'
+    const matched = String(ev.matched || ev.service_exe || ev.image || ev.path || '').trim()
+      || (ev.from && ev.to ? `${ev.from} → ${ev.to}` : '')
+    return out({
+      edge: /config|disable|start|stop/i.test(et) || (ev.from && ev.to) ? '服务配置' : '服务安装',
+      title,
+      sub: matched.slice(0, 200),
+      matched: matched || title,
+      rows: [
+        row('服务名', ev.service_name || ev.service || ev.name),
+        row('显示名', ev.display_name || ev.name),
+        row('映像', ev.service_exe || ev.image || ev.path, true),
+        row('启动类型', ev.start_type),
+        row('账户', ev.account),
+        row('变更前', ev.from),
+        row('变更后', ev.to),
+        row('命令行', ev.command_line, true),
+        row('规则', ev.rule_title || ev.rule_id),
+      ],
+    })
+  }
+  if (ev.host && (ev.process || ev.path) && (ev.port != null || ev.jitter_cv != null || ev.mean_interval_sec != null || /beacon/i.test(String(ev.summary || '')))) {
+    const title = ev.process || baseName(ev.path) || ev.host
+    const matched = String(ev.summary || ev.matched || `${title} → ${ev.host}${ev.port ? ':' + ev.port : ''}`).trim()
+    return out({
+      edge: '疑似 Beacon',
+      actor: actorOf(ev.process, ev.pid, ev.path),
+      title,
+      sub: matched.slice(0, 200),
+      matched,
+      rows: [
+        row('进程', ev.process || baseName(ev.path)),
+        row('路径', ev.path, true),
+        row('目标主机', ev.host, true),
+        row('端口', ev.port),
+        row('样本数', ev.samples),
+        row('平均间隔(秒)', ev.mean_interval_sec),
+        row('抖动 CV', ev.jitter_cv),
+        row('摘要', ev.summary),
+      ],
+    })
+  }
+  // 通用兜底：避免威胁图「命中对象」空白
+  {
+    const title = ev.name || ev.process_name || ev.process || ev.task_name || ev.display_name
+      || ev.job_name || ev.service_name || ev.module_name || ev.value_name || ev.label
+      || ev.query || ev.domain || ev.remote || ev.remote_ip || ev.host || ev.user
+      || baseName(ev.path || ev.image || ev.process_path || ev.payload_path || '')
+      || ev.rule_title || ''
+    const matched = String(ev.matched || ev.summary || ev.chain_summary || ev.message
+      || (typeof ev.evidence === 'string' ? ev.evidence : '')
+      || ev.path || ev.image || ev.command_line || '').trim()
+    if (title || matched) {
+      return out({
+        edge: '规则命中',
+        actor: actorOf(ev.process_name || ev.process || ev.name, ev.pid, ev.path || ev.image),
+        title: title || baseName(matched) || '告警对象',
+        sub: matched.slice(0, 200),
+        matched: matched || title,
+        rows: [
+          row('名称', title),
+          row('路径', ev.path || ev.image || ev.process_path, true),
+          row('命令行', ev.command_line || ev.command, true),
+          row('匹配特征', matched, true),
+          row('摘要', ev.summary),
+          row('规则', ev.rule_title || ev.rule_id),
+          row('进程', ev.process_name || ev.process),
+          row('PID', ev.pid),
+          row('用户', ev.user),
+        ],
+      })
+    }
+  }
   return null
 }
 function buildMatchedHint(raw) {
@@ -7027,8 +7519,11 @@ function fallbackEvidenceFromTitle(title) {
 function hydratePersistFields(raw) {
   if (!raw || typeof raw !== 'object') return raw
   const out = { ...raw }
-  if (!(out.key || out.reg_key)) {
-    const fromSummary = String(out.summary || out.source_summary || out.matched || '')
+  const et = String(out.etype || '')
+  const isSeq = et === 'sequence_hit' || et === 'ptm_hit' || Array.isArray(out.steps)
+  // 序列告警不要把 chain_summary 里的注册表路径提升成整单「注册表证据」
+  if (!isSeq && !(out.key || out.reg_key)) {
+    const fromSummary = String(out.summary || out.source_summary || out.matched || out.chain_summary || '')
     let m = fromSummary.match(/(?:持久化(?:新增|修改|删除)|注册表)[^:：]*[:：]\s*([^\s·]+)/i)
     if (!m) m = fromSummary.match(/\b((?:HK(?:LM|CU|CR|U|CC)|HKEY_[A-Z_]+)\\[^\s·=]+)/i)
     if (m) {
@@ -7037,6 +7532,62 @@ function hydratePersistFields(raw) {
       out.reg_key = out.reg_key || key
       if (!out.value_name && key.includes('\\')) out.value_name = key.slice(key.lastIndexOf('\\') + 1)
       if (!out.label) out.label = '持久化'
+    }
+  }
+  if (isSeq) {
+    if (!out.matched && out.chain_summary) out.matched = String(out.chain_summary).slice(0, 500)
+    if (Array.isArray(out.steps)) {
+      const netFromSteps = []
+      for (const s of out.steps) {
+        if (!s || typeof s !== 'object') continue
+        for (const k of ['pid', 'ppid', 'name', 'process_name', 'command_line', 'user', 'path', 'image', 'remote', 'remote_ip', 'domain', 'local', 'proto', 'protocol']) {
+          if ((out[k] == null || out[k] === '') && s[k] != null && s[k] !== '') {
+            const v = s[k]
+            if (k === 'path' || k === 'image') {
+              const p = String(v)
+              if (p.toUpperCase().startsWith('HKLM') || p.toUpperCase().startsWith('HKCU') || p.toUpperCase().startsWith('HKEY_')) continue
+            }
+            out[k] = v
+          }
+        }
+        const rk = s.reg_key || s.key || (String(s.etype || '').includes('registry') ? s.path : '')
+        if (rk && !out.reg_key) {
+          out.reg_key = rk
+          out.key = out.key || rk
+        }
+        const rem = s.remote || s.remote_ip || s.domain
+        if (rem || /network|dns/i.test(String(s.etype || ''))) {
+          netFromSteps.push(s)
+        }
+      }
+      if (!out.name && out.process_name) out.name = out.process_name
+      if (netFromSteps.length && !(Array.isArray(out.connections) && out.connections.length) && !(Array.isArray(out.instances) && out.instances.length)) {
+        out.connections = netFromSteps
+      }
+    }
+  }
+  // 频率外联（LOLBin 多次外联等）：把实例里的远程抬到顶栏
+  {
+    const conns = Array.isArray(out.connections) && out.connections.length
+      ? out.connections
+      : (Array.isArray(out.instances) ? out.instances : [])
+    if (conns.length) {
+      if (!out.remote && !out.remote_ip && !out.domain) {
+        for (const c of conns) {
+          if (!c || typeof c !== 'object') continue
+          if (c.remote || c.remote_ip || c.domain) {
+            if (c.remote) out.remote = c.remote
+            if (c.remote_ip) out.remote_ip = c.remote_ip
+            if (c.domain) out.domain = c.domain
+            if (c.process_name && !out.process_name) out.process_name = c.process_name
+            if (c.pid != null && out.pid == null) out.pid = c.pid
+            break
+          }
+        }
+      }
+      if (Array.isArray(out.remotes) && out.remotes.length && !out.remote) {
+        out.remote = out.remotes[out.remotes.length - 1]
+      }
     }
   }
   if (!out.matched) out.matched = buildMatchedHint(out)
@@ -7054,12 +7605,26 @@ function parseEventEvidence(e) {
   }
   if (!raw || typeof raw !== 'object' || (!raw.evidence && !raw.key && !raw.path && !raw.name && !raw.reg_key && !raw.value_name && !raw.etype
     && !raw.rule_id && !raw.chain && !raw.matched && !raw.source_summary && !raw.source_etype
-    && !raw.summary && !raw.building_block_upgrade && !raw.related_hits && !raw.distinct_rules)) {
+    && !raw.summary && !raw.building_block_upgrade && !raw.related_hits && !raw.distinct_rules
+    && !raw.failed && !raw.steps && !raw.chain_summary && !raw.ioc_value && !raw.job_name
+    && !raw.host && !raw.process && !raw.service_name && !raw.service)) {
     const fb = fallbackEvidenceFromTitle(e.title)
     if (fb) {
       return { ...fb, evidence: fb, matched: buildMatchedHint(fb) }
     }
     if (!raw || typeof raw !== 'object') return {}
+  }
+  // evidence 有时是字符串摘要（日志规则），不是对象
+  if (typeof raw.evidence === 'string') {
+    const hydrated = hydratePersistFields({
+      ...raw,
+      matched: raw.matched || raw.evidence,
+      evidence_text: raw.evidence,
+    })
+    const matched = buildMatchedHint(hydrated) || hydrated.matched || raw.evidence
+    const flat = { ...hydrated }
+    delete flat.evidence
+    return { ...hydrated, evidence: flat, matched }
   }
   // 时间线晋升 / 传感器：字段在顶层；规则命中：嵌在 evidence
   if (!raw.evidence) {
@@ -7110,7 +7675,11 @@ function detailLooksThinForEnrich(e) {
   if (resolveCommandLine(flat, root)) return false
   if (Array.isArray(flat.chain) && flat.chain.length) return false
   if (Array.isArray(root?.chain) && root.chain.length) return false
-  const m = String(flat.matched || root?.matched || '')
+  const steps = Array.isArray(flat.steps) ? flat.steps : (Array.isArray(root?.steps) ? root.steps : [])
+  const m = String(flat.matched || root?.matched || flat.chain_summary || root?.chain_summary || '')
+  // 序列有 steps 但 matched 仍空 → 走服务端 enrich 补全
+  if (steps.length && m.length < 12) return true
+  if (steps.length && m.length >= 12) return false
   return m.length < 12
 }
 
@@ -7256,11 +7825,17 @@ function enrichEvidenceFlat(flat, root, event, enrich, tree) {
     'task_execute', 'task_command_line', 'task_workdir', 'task_arguments', 'payload_path', 'task_def_path',
     'shortcut_path', 'shortcut_target', 'shortcut_url', 'shortcut_workdir', 'script_snippet',
     'remote_url', 'local_path', 'job_name', 'share', 'filter', 'consumer', 'wmi_query',
-    'name', 'process_name', 'path', 'image', 'process_path', 'parent_name', 'ppid',
+    'name', 'process_name', 'process', 'path', 'image', 'process_path', 'parent_name', 'ppid',
     'user', 'summary', 'script_block', 'script_block_id', 'payload', 'value', 'reg_key', 'key',
+    'failed', 'steps', 'chain_summary', 'chain', 'host', 'port', 'service_name', 'service', 'service_exe',
+    'from', 'to', 'owner', 'message', 'channel', 'event_id', 'ioc_value', 'ioc_type', 'malware',
+    'domain', 'query', 'remote', 'remote_ip', 'evidence_text',
   ]) {
     if ((out[k] == null || out[k] === '') && root?.[k] != null && root[k] !== '') out[k] = root[k]
   }
+  if (typeof root?.evidence === 'string' && !out.matched) out.matched = root.evidence
+  if (Array.isArray(root?.steps) && !Array.isArray(out.steps)) out.steps = root.steps
+  if (Array.isArray(root?.failed) && !Array.isArray(out.failed)) out.failed = root.failed
   const cmd = out.command_line || out.command || ''
   const exe = parseExeFromCommandLine(cmd)
   const matchedPaths = parsePathsFromMatched(root?.matched || out.matched || '')
@@ -7309,8 +7884,14 @@ function enrichEvidenceFlat(flat, root, event, enrich, tree) {
       out.etype = nested.etype || root?.etype || listInferredEtype.value || ''
     }
   }
-  if (!(out.key || out.reg_key) && (out.summary || root?.summary || out.matched)) {
-    const hydrated = hydratePersistFields({ ...out, summary: out.summary || root?.summary, matched: out.matched || root?.matched })
+  const etNow = String(out.etype || root?.etype || '')
+  const isSeqFlat = etNow === 'sequence_hit' || etNow === 'ptm_hit' || Array.isArray(out.steps) || Array.isArray(root?.steps)
+  if (!isSeqFlat && !(out.key || out.reg_key) && (out.summary || root?.summary || out.matched || out.chain_summary)) {
+    const hydrated = hydratePersistFields({
+      ...out,
+      summary: out.summary || root?.summary || out.chain_summary,
+      matched: out.matched || root?.matched,
+    })
     if (hydrated.key || hydrated.reg_key) {
       out.key = out.key || hydrated.key
       out.reg_key = out.reg_key || hydrated.reg_key
@@ -7319,6 +7900,9 @@ function enrichEvidenceFlat(flat, root, event, enrich, tree) {
       out.matched = out.matched || hydrated.matched
       if (!out.etype) out.etype = hydrated.etype || 'persist_add'
     }
+  }
+  if (isSeqFlat && !out.matched && (out.chain_summary || root?.chain_summary)) {
+    out.matched = String(out.chain_summary || root.chain_summary).slice(0, 500)
   }
   if (!out.ext && out.path) {
     const em = String(out.path).match(/\.([a-z0-9]{1,8})$/i)
@@ -7336,14 +7920,22 @@ function evidencePathOf(flat, root) {
   if (/^(file_|fim_)/.test(et) && (ev.payload_path || ev.task_execute)) {
     return ev.payload_path || ev.task_execute || ev.path || ''
   }
-  return ev.path || ev.image || ev.process_path || ev.key || ev.reg_key
-    || ev.TargetFilename || ev.command || ''
+  if (et === 'win_bits') {
+    return ev.local_path || ev.payload_path || ev.path || ''
+  }
+  return ev.path || ev.image || ev.process_path || ev.service_exe || ev.payload_path
+    || ev.key || ev.reg_key || ev.TargetFilename || ev.command || ''
 }
 function evidenceNameOf(flat, path) {
   const ev = flat || {}
-  if (ev.name || ev.task_name || ev.display_name || ev.module_name || ev.value_name || ev.label) {
-    return ev.name || ev.task_name || ev.display_name || ev.module_name || ev.value_name || ev.label
-  }
+  const direct = ev.name || ev.process_name || ev.process || ev.task_name || ev.display_name
+    || ev.module_name || ev.value_name || ev.label || ev.job_name || ev.service_name
+    || ev.service || ev.query || ev.host || ev.user
+  if (direct) return direct
+  // 日志规则 matched / 字符串 evidence 里常有「进程创建: xxx.exe」
+  const hint = String(ev.matched || (typeof ev.evidence === 'string' ? ev.evidence : '') || ev.summary || '')
+  const m = hint.match(/(?:进程创建|文件创建|外联)[^:：]*[:：]\s*([^\s·]+)/i)
+  if (m) return m[1]
   const p = path
   if (!p) return ''
   const s = String(p).replace(/\\/g, '/')
@@ -7557,6 +8149,10 @@ const evidenceDesc = computed(() => describeEvidence(evidenceFlat.value))
 const isRegistryEvidence = computed(() => {
   const ev = evidenceFlat.value || {}
   const et = String(ev.etype || eventEvidence.value.etype || '')
+  // 行为序列可能含注册表步骤，但不能整单当成「纯注册表告警」，否则对象信息会空
+  if (et === 'sequence_hit' || et === 'ptm_hit' || Array.isArray(ev.steps) || Array.isArray(eventEvidence.value?.steps)) {
+    return false
+  }
   return !!(ev.key || ev.reg_key || ev.value_name || /^registry_|^persist_/.test(et))
 })
 const evidencePath = computed(() => evidencePathOf(evidenceFlat.value, eventEvidence.value))
@@ -7569,12 +8165,16 @@ const threatHostAgent = computed(() => {
 const evidenceChainRows = computed(() => {
   const flat = evidenceFlat.value || {}
   const root = eventEvidence.value || {}
+  const steps = Array.isArray(flat.steps) ? flat.steps : (Array.isArray(root.steps) ? root.steps : [])
   const chain = Array.isArray(flat.chain) ? flat.chain : (Array.isArray(root.chain) ? root.chain : [])
-  return chain.map((c) => ({
+  const rows = steps.length ? steps : chain
+  return rows.map((c) => ({
     ts: c.ts || c.time || '',
     etype: c.etype || '',
-    summary: c.summary || c.reg_key || c.path || '',
-    command_line: c.command_line || c.command || c.script_block || '',
+    summary: c.summary || c.reg_key || c.key || c.path || c.remote || '',
+    command_line: c.command_line || c.command || c.script_block
+      || [c.process_name || c.name, c.path && !String(c.path).toUpperCase().startsWith('HK') ? c.path : '']
+        .filter(Boolean).join(' · '),
   }))
 })
 const evidenceCommandLine = computed(() => resolveCommandLine(evidenceFlat.value, eventEvidence.value))
@@ -7584,7 +8184,7 @@ const listFocusId = ref(null)
 const listFocusEvent = ref(null)
 const edMore = ref(false)
 const edAlertTab = ref('behavior')
-const edFold = ref({ overview: false, host: false, attck: false, alert: false, judge: false })
+const edFold = ref({ overview: false, host: false, attck: false, net: false, alert: false, judge: false })
 const listEventEvidence = computed(() => parseEventEvidence(listFocusEvent.value))
 const listEvidenceFlat = computed(() => enrichEvidenceFlat(
   evidenceFlatOf(listEventEvidence.value),
@@ -7722,9 +8322,12 @@ const listOverviewCore = computed(() => {
     add('进程 / 文件路径', procPath, { mono: true }),
     add('父进程', ev.parent_name ? `${ev.parent_name}${ev.ppid != null ? `（PPID ${ev.ppid}）` : ''}` : (ev.ppid != null ? `PPID ${ev.ppid}` : '')),
     add('用户', listFocusUser.value || ev.user),
-    add('远程地址', ev.remote || ev.remote_ip, { mono: true }),
+    add('远程地址', ev.remote || ev.remote_ip || (Array.isArray(ev.remotes) ? ev.remotes[0] : ''), { mono: true }),
     add('域名', ev.domain || ev.query, { mono: true }),
-    add('本地地址', isNet ? ev.local : '', { mono: true }),
+    add('外联次数', Array.isArray(ev.connections) || Array.isArray(ev.instances)
+      ? (ev.hit_count || (ev.connections || ev.instances).length)
+      : (Array.isArray(ev.remotes) && ev.remotes.length ? ev.remotes.length : '')),
+    add('本地地址', isNet || ev.remote || ev.remote_ip ? ev.local : '', { mono: true }),
     add('协议', ev.proto || ev.protocol),
     add('文件 SHA256', ev.sha256, { mono: true }),
     add('文件签名', ev.signer || (ev.signed != null && ev.signed !== '' ? evValueText('signed', ev.signed) : '')),
@@ -7796,6 +8399,36 @@ function buildingBlockHitsOf(flat, root) {
     ? f.related_hits
     : (Array.isArray(r.related_hits) ? r.related_hits : [])
   return hits.filter((h) => h && typeof h === 'object')
+}
+function connectionInstancesOf(flat, root) {
+  const f = flat || {}
+  const r = root || {}
+  const raw = Array.isArray(f.connections) && f.connections.length
+    ? f.connections
+    : (Array.isArray(f.instances) && f.instances.length
+      ? f.instances
+      : (Array.isArray(r.connections) && r.connections.length
+        ? r.connections
+        : (Array.isArray(r.instances) ? r.instances : [])))
+  if (raw.length) {
+    return raw.filter((c) => c && typeof c === 'object').slice(0, 20)
+  }
+  const steps = Array.isArray(f.steps) ? f.steps : (Array.isArray(r.steps) ? r.steps : [])
+  return steps.filter((s) => s && typeof s === 'object' && (
+    s.remote || s.remote_ip || s.domain || /network|dns/i.test(String(s.etype || ''))
+  )).slice(0, 20)
+}
+function connectionInstanceLabel(c) {
+  if (!c || typeof c !== 'object') return '—'
+  return c.remote || c.remote_ip || c.domain || c.summary || c.etype || '—'
+}
+function connectionInstanceSub(c) {
+  if (!c || typeof c !== 'object') return ''
+  return [
+    c.process_name || c.name || (c.pid != null ? `PID ${c.pid}` : ''),
+    c.proto || c.protocol || '',
+    c.ts ? fmtTime(c.ts) : '',
+  ].filter(Boolean).join(' · ')
 }
 function buildingBlockHitSub(h) {
   if (!h) return ''
@@ -8012,10 +8645,14 @@ const graphNodes = computed(() => {
   }
   const hitTitle = isRegistryEvidence.value
     ? (ev.value_name || ev.label || evidenceName.value || '注册表项')
-    : (evidenceName.value || '命中对象')
+    : (evidenceName.value
+      || evidenceDesc.value?.title
+      || eventTitleArtifact(e.title)
+      || e.title
+      || '告警对象')
   const hitSub = isRegistryEvidence.value
     ? shortPath(ev.key || ev.reg_key || eventEvidence.value.matched || '—')
-    : shortPath(evidencePath.value || eventEvidence.value.matched || '—')
+    : shortPath(evidencePath.value || eventEvidence.value.matched || evidenceDesc.value?.matched || evidenceFlat.value?.summary || '—')
   nodes.push({
     key: 'hit', kind: '威胁', tone: 'hit', edge: parent.name || parent.ppid ? '创建' : (isRegistryEvidence.value ? '注册表变更' : '规则命中'),
     title: hitTitle,
@@ -8548,7 +9185,14 @@ function setSection(id) {
 function goMenu(id) {
   selected.value = null
   clearListFocus()
-  if (id !== 'ai-analyze') stopAiHostsPoll()
+  stopAiHostsPoll()
+  // AI 一级模块已下线：旧链接/缓存落到 ai-analyze 时回总览
+  if (id === 'ai-analyze' || id === 'ai') {
+    section.value = 'overview'
+    page.value = 'overview'
+    softRefresh({ overview: true })
+    return
+  }
   // 跨分区跳转时同步左侧栏
   if (id === 'overview') {
     section.value = 'overview'
@@ -8580,7 +9224,6 @@ function goMenu(id) {
   if (['events', 'behaviors', 'attck', 'investigate', 'timeline', 'hunt', 'dns', 'lineage-risk', 'network-awareness', 'abnormal-files', 'approvals'].includes(id)) section.value = 'detect'
   if (id === 'ioc') section.value = 'intel'
   if (['rules', 'seq'].includes(id)) section.value = 'rules'
-  if (id === 'ai-analyze') section.value = 'ai'
   if (['hosts', 'groups'].includes(id)) section.value = 'asset'
   if (id === 'baseline') { goMenu('hosts'); return }
   if (id === 'assets') { section.value = 'asset'; id = 'hosts' }
@@ -8632,7 +9275,6 @@ function goMenu(id) {
   if (id === 'seq') loadSeqRules()
   if (id === 'groups') loadGroups()
   if (id === 'audit') loadAudit()
-  if (id === 'ai-analyze') loadAiAnalyzePage()
   if (id === 'deploy') { loadDeployPage() }
   if (id === 'assets' || id === 'hosts') refresh()
 }
@@ -8929,7 +9571,40 @@ function startCreateAbfileRule() {
   }
 }
 
+function startCreateAbprocRule() {
+  rulesSection.value = 'abproc'
+  ruleCreating.value = true
+  editingRule.value = null
+  ruleFormError.value = ''
+  ruleForm.value = {
+    ...emptyRuleForm(),
+    modules: ['process'],
+    fieldsText: 'name,path,command_line,parent_name,child_names',
+    patternsText: '',
+    severity: 'high',
+    note: '异常进程规则',
+  }
+}
+
+function startCreateAbnetRule() {
+  rulesSection.value = 'abnet'
+  ruleCreating.value = true
+  editingRule.value = null
+  ruleFormError.value = ''
+  ruleForm.value = {
+    ...emptyRuleForm(),
+    modules: ['network'],
+    fieldsText: 'remote_ip,host,dest_key,url,process_name,process_path,remote_port',
+    patternsText: '',
+    severity: 'high',
+    note: '异常外联规则',
+  }
+}
+
 async function startEditRule(r) {
+  if (isAbfileRule(r)) rulesSection.value = 'abfile'
+  else if (isAbprocRule(r)) rulesSection.value = 'abproc'
+  else if (isAbnetRule(r)) rulesSection.value = 'abnet'
   ruleCreating.value = false
   editingRule.value = r
   ruleFormError.value = ''
@@ -8946,10 +9621,23 @@ async function startEditRule(r) {
     modules: [...(r.modules || ['process'])],
     fieldsText: (r.fields || []).join(','),
     patternsText: patterns.join('\n'),
+    excludePatternsText: (r.exclude_patterns || []).join('\n'),
     fileExts: exts,
     fileExtsText: exts.join(','),
     signedFilter: r.signed_filter || '',
     pathPrefixesText: (r.path_prefixes || []).join(','),
+    processNameContains: r.process_name_contains || '',
+    parentNameContains: r.parent_name_contains || '',
+    childNameContains: r.child_name_contains || '',
+    userContains: r.user_contains || '',
+    remotePortsText: (r.remote_ports || []).join(','),
+    elevatedOnly: !!r.elevated_only,
+    requireUnsignedModule: !!r.require_unsigned_module,
+    onlyNew: !!r.only_new,
+    onlyOverseas: !!r.only_overseas,
+    onlyInternal: !!r.only_internal,
+    internalScan: !!r.internal_scan,
+    minInternalHosts: Number(r.min_internal_hosts) > 0 ? Number(r.min_internal_hosts) : 8,
     match: r.match || 'substring',
     enabled: r.enabled !== false,
     note: r.note || '',
@@ -9035,12 +9723,21 @@ function buildRulePayload() {
   syncFileExtsFromText()
   const f = ruleForm.value
   const abfile = rulesSection.value === 'abfile' || isAbfileRule(editingRule.value)
+  const abproc = rulesSection.value === 'abproc' || isAbprocRule(editingRule.value)
+  const abnet = rulesSection.value === 'abnet' || isAbnetRule(editingRule.value)
   const payload = {
     title: f.title.trim(),
     severity: f.severity,
-    modules: abfile ? ['file'] : f.modules,
-    fields: abfile ? (f.fieldsText || 'path,name') : f.fieldsText,
+    modules: abfile ? ['file'] : abproc ? ['process'] : abnet ? ['network'] : f.modules,
+    fields: abfile
+      ? (f.fieldsText || 'path,name')
+      : abproc
+        ? (f.fieldsText || 'name,path,command_line,parent_name,child_names')
+        : abnet
+          ? (f.fieldsText || 'remote_ip,host,dest_key,url,process_name,process_path,remote_port')
+          : f.fieldsText,
     patterns: f.patternsText,
+    exclude_patterns: f.excludePatternsText || '',
     file_exts: f.fileExts,
     signed_filter: f.signedFilter || '',
     path_prefixes: f.pathPrefixesText,
@@ -9051,6 +9748,26 @@ function buildRulePayload() {
   if (abfile) {
     payload.abfile = true
     payload.category = 'abfile'
+  } else if (abproc) {
+    payload.abproc = true
+    payload.category = 'abproc'
+    payload.process_name_contains = f.processNameContains || ''
+    payload.parent_name_contains = f.parentNameContains || ''
+    payload.child_name_contains = f.childNameContains || ''
+    payload.user_contains = f.userContains || ''
+    payload.elevated_only = !!f.elevatedOnly
+    payload.require_unsigned_module = !!f.requireUnsignedModule
+  } else if (abnet) {
+    payload.abnet = true
+    payload.category = 'abnet'
+    payload.process_name_contains = f.processNameContains || ''
+    payload.parent_name_contains = f.parentNameContains || ''
+    payload.remote_ports = f.remotePortsText || ''
+    payload.only_new = !!f.onlyNew
+    payload.only_overseas = !!f.onlyOverseas
+    payload.only_internal = !!f.onlyInternal
+    payload.internal_scan = !!f.internalScan
+    payload.min_internal_hosts = Number(f.minInternalHosts) > 0 ? Number(f.minInternalHosts) : 8
   }
   return payload
 }
@@ -11604,45 +12321,6 @@ async function delIoc(id) {
   try { await deleteIoc(id); await loadIoc() } catch (e) { error.value = e?.message || String(e) }
 }
 
-function openThreatAi() {
-  threatTab.value = 'ai'
-  if (!threatAiResult.value && !threatAiBusy.value) runThreatAi(false)
-}
-
-async function runThreatAi(force = false) {
-  const aid = activeEvent.value?.agent_id
-  const eid = activeEvent.value?.id
-  if (!aid) {
-    threatAiError.value = '当前告警缺少终端 ID'
-    return
-  }
-  if (threatAiBusy.value || threatAiRefining.value) return
-  if (!force && threatAiResult.value?.agent_id === aid && threatAiResult.value?.focus_event_id === eid) return
-  threatAiBusy.value = true
-  threatAiRefining.value = false
-  threatAiError.value = ''
-  threatAiResult.value = null
-  try {
-    const quick = await aiAnalyzeHost(aid, { useLlm: false, eventId: eid })
-    threatAiResult.value = { ...quick, agent_id: aid, focus_event_id: eid }
-    threatAiBusy.value = false
-    threatAiRefining.value = true
-    try {
-      const full = await aiAnalyzeHost(aid, { useLlm: true, eventId: eid })
-      if (full?.ok) threatAiResult.value = { ...full, agent_id: aid, focus_event_id: eid }
-      else if (full?.error) threatAiError.value = `模型精炼：${full.error}`
-    } catch (e) {
-      threatAiError.value = `模型精炼失败：${e?.message || e}（已保留启发式结果）`
-    } finally {
-      threatAiRefining.value = false
-    }
-  } catch (e) {
-    threatAiError.value = e?.message || String(e)
-    threatAiBusy.value = false
-    threatAiRefining.value = false
-  }
-}
-
 async function loadSeqRules() {
   try {
     const r = await listSeqRules()
@@ -12063,10 +12741,6 @@ async function openEvent(e) {
   threatProcessSnap.value = []
   threatTree.value = null
   threatTreeBusy.value = false
-  threatAiBusy.value = false
-  threatAiRefining.value = false
-  threatAiResult.value = null
-  threatAiError.value = ''
   if (page.value === 'malware') eventListReturnPage.value = 'malware'
   else if (page.value === 'events') eventListReturnPage.value = 'events'
   activeEvent.value = e
@@ -12128,10 +12802,6 @@ async function openEvent(e) {
 function closeThreat() {
   threatOpenEpoch++
   activeEvent.value = null
-  threatAiBusy.value = false
-  threatAiRefining.value = false
-  threatAiResult.value = null
-  threatAiError.value = ''
   page.value = eventListReturnPage.value === 'malware' ? 'malware' : 'events'
   loadEvents()
 }
@@ -12650,11 +13320,17 @@ tr.wl-off td { opacity: .5; }
 .page:not(.overview):not(.events-page):not(.behaviors-page):not(.timeline-page):not(.rules-page):not(.settings-page):not(.inv-page):not(.host-detail):not(.threat-detail):not(.attck-page):not(.hosts-page):not(.seq-page):not(.dns-page):not(.ai-page) {
   overflow: auto;
 }
-/* 概览：撑满可视区 */
+/* 概览：铺满工作区，同行卡片等高 */
 .page.overview {
   overflow: auto;
-  padding: 6px 6px 6px;
-  gap: 0;
+  padding: 6px 6px 16px;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 .desc { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
 .hd-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -12697,7 +13373,7 @@ tr.wl-off td { opacity: .5; }
 }
 .ov-kpis-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ov-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.overview { display: flex; flex-direction: column; gap: 0; min-height: 0; flex: 1; }
+.overview { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1 1 auto; height: auto; width: 100%; }
 .ov-start { margin-top: 14px; flex: 0 0 auto; }
 .ov-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 16px 16px; }
 .ov-step {
@@ -12713,11 +13389,11 @@ tr.wl-off td { opacity: .5; }
 .ov-step small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .ov-grid3 {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: minmax(160px, 1fr);
+  grid-auto-rows: auto;
   gap: 14px; margin-top: 14px; margin-bottom: 0;
-  align-items: stretch; flex: 1 1 auto; min-height: 0;
+  align-items: start; flex: 0 0 auto; min-height: 0;
 }
-.ov-grid3 > .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; height: 100%; }
+.ov-grid3 > .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; height: auto; }
 .ov-span2 { grid-column: span 2; }
 .ov-tactics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 14px 16px 16px; }
 .ov-tactic {
@@ -14118,28 +14794,60 @@ tr.row-warn td { background: #fff8ec; }
 .rules-toolbar {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: 10px;
   padding: 0 14px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
 }
 .rules-filter-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
+  width: 100%;
+  margin: 0;
 }
 .rules-toolbar-label {
+  flex: 0 0 auto;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #64748b;
   text-transform: uppercase;
 }
-.rules-filter-chips { padding: 0; gap: 6px; }
+.rules-filter-chips {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+}
+.rules-filter-chips .chip-btn small {
+  margin-left: 4px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.rules-bulk-fold {
+  width: 100%;
+  align-self: stretch;
+  margin: 0;
+  text-align: left;
+}
 .rules-bulk-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  margin: 0;
 }
 .rules-bulk-card {
   display: flex;
@@ -14343,7 +15051,7 @@ tr.row-warn td { background: #fff8ec; }
 }
 .tv-tab.on { color: var(--accent); border-bottom-color: var(--accent); }
 .tv-body {
-  display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(440px, 32vw); grid-template-rows: minmax(0, 1fr);
   gap: 12px; align-items: stretch;
   flex: 1 1 auto; min-height: 0;
   overflow: hidden;
@@ -16149,10 +16857,11 @@ tbody tr:nth-child(even) td { background: #fafbfc; }
 
 /* ---- Fold / disclosure arrows (native details) ---- */
 .rules-bulk-fold, .ui-fold { border: 1px solid #e4e7ec; border-radius: 12px; background: #fbfcfd; }
-.rules-bulk-fold { border: 0; padding: 0; background: transparent; }
+.rules-bulk-fold { border: 0; padding: 0; background: transparent; width: 100%; align-self: stretch; text-align: left; }
 .rules-fold-sum, .ui-fold-sum {
   list-style: none; cursor: pointer; user-select: none;
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  width: 100%; box-sizing: border-box; text-align: left;
   font-size: 12.5px; font-weight: 700; color: #475467;
   padding: 8px 12px; border-radius: 9px; transition: background .15s, color .15s;
 }

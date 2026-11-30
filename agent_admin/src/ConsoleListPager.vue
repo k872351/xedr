@@ -17,12 +17,19 @@ const emit = defineEmits(['size-change', 'page-change'])
 </script>
 
 <style scoped>
-.list-pager { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid #e8eef6; background: linear-gradient(180deg,#fafbfd 0%,#f5f8fc 100%); }
-.pg-info { font-size: 12.5px; color: #667085; font-weight: 550; font-variant-numeric: tabular-nums; }
+.list-pager {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--panel) 0%, var(--bg-elevated) 100%);
+}
+.pg-info { font-size: var(--fs-meta, 12px); color: var(--muted); font-weight: 550; font-variant-numeric: tabular-nums; }
 .pg-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pg-size, .btn { border: 1px solid #e4eaf3; border-radius: 8px; background: #fff; padding: 5px 10px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
-.pg-size { min-width: 96px; }
+.pg-size, .btn {
+  border: 1px solid var(--line); border-radius: var(--radius-sm, 6px);
+  background: var(--panel); padding: 5px 10px; font-size: 12px; color: var(--ink-2); cursor: pointer;
+}
+.pg-size { min-width: 96px; min-height: 30px; }
 .btn { min-width: 68px; font-weight: 600; }
-.pg-size:hover, .btn:hover:not(:disabled) { border-color: #c7d7f0; }
-.btn:disabled { opacity: .45; cursor: not-allowed; background: #f1f5f9; color: #98a2b3; }
+.pg-size:hover, .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--bg-elevated); }
+.btn:disabled { opacity: .45; cursor: not-allowed; background: var(--line-2); color: var(--muted); }
 </style>

@@ -44,6 +44,26 @@ export function edrLogin(username, password) {
   return apiJson('/api/edr/auth/login', { method: 'POST', json: { username, password }, noAuthEvent: true })
 }
 
+export function edrVerifyMfa(mfaToken, code) {
+  return apiJson('/api/edr/auth/mfa', {
+    method: 'POST',
+    json: { mfa_token: mfaToken, code },
+    noAuthEvent: true,
+  })
+}
+
+export function edrMfaSetupBegin() {
+  return apiJson('/api/edr/auth/mfa/setup', { method: 'POST', json: {} })
+}
+
+export function edrMfaSetupConfirm(code) {
+  return apiJson('/api/edr/auth/mfa/confirm', { method: 'POST', json: { code } })
+}
+
+export function edrMfaDisable(password) {
+  return apiJson('/api/edr/auth/mfa/disable', { method: 'POST', json: { password } })
+}
+
 export function edrLogout() {
   return apiJson('/api/edr/auth/logout', { method: 'POST', json: {}, noAuthEvent: true })
 }
@@ -543,6 +563,43 @@ export function listAgentAudit(limit = 100) {
   return apiJson(`/api/agent/audit?limit=${limit}`)
 }
 
+/** Central platform audit (SEC-13) — preferred over agent-side list when available. */
+export function listEdrAuditLogs({ limit = 200, offset = 0, action = '', username = '', q = '' } = {}) {
+  const qs = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+    action: action || '',
+    username: username || '',
+    q: q || '',
+  })
+  return apiJson(`/api/edr/audit/logs?${qs}`)
+}
+
+export async function exportEdrAuditCsv({ action = '', username = '', q = '' } = {}) {
+  const qs = new URLSearchParams({ action: action || '', username: username || '', q: q || '' })
+  const resp = await fetch(`/api/edr/audit/export?${qs}`, { credentials: 'include' })
+  onUnauthorized(resp)
+  if (!resp.ok) {
+    let msg = `HTTP ${resp.status}`
+    try {
+      const j = await resp.json()
+      msg = j.detail || j.error || msg
+    } catch { /* ignore */ }
+    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg))
+  }
+  const blob = await resp.blob()
+  const cd = resp.headers.get('Content-Disposition') || ''
+  let filename = 'audit.csv'
+  const m = cd.match(/filename="?([^";]+)"?/)
+  if (m) filename = m[1]
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(a.href)
+  return { filename, size: blob.size }
+}
+
 export function listIoc() {
   return apiJson('/api/agent/ioc')
 }
@@ -586,6 +643,13 @@ export function deleteSeqRule(id) {
 
 export function iocLibStatus() {
   return apiJson('/api/agent/ioc/lib-status')
+}
+
+export function setIocLibPath(path, { clear = false } = {}) {
+  return apiJson('/api/agent/ioc/lib-path', {
+    method: 'PUT',
+    json: clear ? { clear: true } : { path: String(path || '') },
+  })
 }
 
 export function lookupIocLib(value, ioc_type = '') {
@@ -883,7 +947,7 @@ export function getNetworkAwareness({
 export async function downloadInstallPackage(arch = 'amd64', onProgress, { allowStale = false } = {}) {
   const target = String(arch || 'amd64').toLowerCase()
   if (!['amd64', '386', 'arm64'].includes(target)) throw new Error('Windows architecture supports amd64, 386 and arm64')
-  return downloadAgentPackage(`/api/agent/install-package?arch=${encodeURIComponent(target)}${allowStale ? '&require_latest=false' : ''}`, `ForensicAgent_windows_${target}.zip`, 'application/zip', onProgress)
+  return downloadAgentPackage(`/api/agent/install-package?arch=${encodeURIComponent(target)}${allowStale ? '&require_latest=false' : ''}`, `ForensicAgent_windows_${target}.msi`, 'application/x-msi', onProgress)
 }
 
 export async function downloadLinuxInstallPackage(arch = 'amd64', onProgress) {

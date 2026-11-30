@@ -1,7 +1,23 @@
 /** Agent 规则分类 / 过滤纯函数（从 App.vue 抽出）。 */
 
+/** 新增规则表单置顶的常用分类（modules）。 */
+export const RULE_PRIMARY_MODULES = ['process', 'network', 'task', 'service', 'startup', 'file']
+
 export function isAbfileRule(r) {
   return !!(r && (r.abfile === true || String(r.category || '').toLowerCase() === 'abfile'))
+}
+
+export function isAbprocRule(r) {
+  return !!(r && (r.abproc === true || String(r.category || '').toLowerCase() === 'abproc'))
+}
+
+export function isAbnetRule(r) {
+  return !!(r && (r.abnet === true || String(r.category || '').toLowerCase() === 'abnet'))
+}
+
+/** 有独立 Tab 的专项规则（异常文件/进程/外联），不混入检出规则列表。 */
+export function isSpecialTabRule(r) {
+  return isAbfileRule(r) || isAbprocRule(r) || isAbnetRule(r)
 }
 
 export function isEvmDisplayRule(r) {
@@ -26,10 +42,10 @@ export function isElasticRule(r) {
   if (!r) return false
   if (r.source === 'elastic') return true
   const id = String(r.id || '')
-  if (id.startsWith('elastic-')) return true
-  if (r.elastic_rule_id) return true
+  if (id.startsWith('elastic-') || id.startsWith('sigma-')) return true
+  if (r.elastic_rule_id || r.sigma_id) return true
   const note = String(r.note || '')
-  return note.startsWith('Elastic:') || note.startsWith('Elastic EVM')
+  return note.startsWith('Elastic:') || note.startsWith('Elastic EVM') || note.startsWith('Sigma Windows')
 }
 
 export function linuxRuleCountsOf(agentRules) {
@@ -38,13 +54,47 @@ export function linuxRuleCountsOf(agentRules) {
   return { total: rules.length, evm, agent: rules.length - evm }
 }
 
-export function filterAgentRules(agentRules, rulesFilter) {
-  // 异常文件规则有独立 Tab，不混入检出规则列表
-  const all = (agentRules || []).filter((r) => !isAbfileRule(r))
-  if (rulesFilter === 'linux') return all.filter((r) => isLinuxRule(r))
-  if (rulesFilter === 'sensor') return all.filter((r) => r.builtin || r.source === 'sensor')
-  if (rulesFilter === 'windows') return all.filter((r) => !isLinuxRule(r) && !(r.builtin || r.source === 'sensor'))
-  if (rulesFilter === 'elastic') return all.filter((r) => isElasticRule(r))
+/** 检出规则筛选芯片数量（与 filterAgentRules 口径一致，不含专项 Tab 规则）。 */
+export function rulesFilterCountsOf(agentRules) {
+  const all = (agentRules || []).filter((r) => !isSpecialTabRule(r))
+  let sensor = 0
+  let windows = 0
+  let linux = 0
+  let elastic = 0
+  for (const r of all) {
+    const sens = !!(r.builtin || r.source === 'sensor')
+    const lin = isLinuxRule(r)
+    if (sens) sensor += 1
+    else if (!lin) windows += 1
+    if (lin) linux += 1
+    if (isElasticRule(r)) elastic += 1
+  }
+  return { all: all.length, sensor, windows, linux, elastic }
+}
+
+export function ruleHasModule(r, moduleKey) {
+  const key = String(moduleKey || '').trim().toLowerCase()
+  if (!key || key === 'all') return true
+  const mods = r?.modules
+  if (!Array.isArray(mods) || !mods.length) return false
+  return mods.some((m) => String(m || '').toLowerCase() === key)
+}
+
+/**
+ * @param {unknown[]} agentRules
+ * @param {string} rulesFilter all | sensor | windows | linux | elastic
+ * @param {string} [moduleFilter] all | process | network | task | service | file | …
+ */
+export function filterAgentRules(agentRules, rulesFilter, moduleFilter = 'all') {
+  // 异常文件/进程/外联规则有独立 Tab，不混入检出规则列表
+  let all = (agentRules || []).filter((r) => !isSpecialTabRule(r))
+  if (rulesFilter === 'linux') all = all.filter((r) => isLinuxRule(r))
+  else if (rulesFilter === 'sensor') all = all.filter((r) => r.builtin || r.source === 'sensor')
+  else if (rulesFilter === 'windows') all = all.filter((r) => !isLinuxRule(r) && !(r.builtin || r.source === 'sensor'))
+  else if (rulesFilter === 'elastic') all = all.filter((r) => isElasticRule(r))
+  if (moduleFilter && moduleFilter !== 'all') {
+    all = all.filter((r) => ruleHasModule(r, moduleFilter))
+  }
   return all
 }
 

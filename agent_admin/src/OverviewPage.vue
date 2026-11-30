@@ -17,3 +17,14 @@ import OverviewSummaryPanels from './OverviewSummaryPanels.vue'
 defineProps({ fleet: { type: Object, required: true }, activity: { type: Object, required: true }, summary: { type: Object, required: true } })
 const emit = defineEmits(['navigate', 'network', 'toggle', 'events', 'menu', 'event', 'timeline', 'host'])
 </script>
+
+<style scoped>
+.overview {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 10px;
+  width: 100%;
+}
+</style>

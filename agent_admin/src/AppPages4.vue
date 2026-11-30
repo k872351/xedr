@@ -790,15 +790,6 @@
             <p v-else class="hint sm">仅管理员可修改模型配置。</p>
           </div>
 
-          <div v-if="isAdmin" class="panel pad">
-            <h3 style="margin:0 0 8px;font-size:15px">运维</h3>
-            <label class="chk">
-              <input type="checkbox" :checked="autoEnrichOnLoad" @change="setAutoEnrichOnLoad($event.target.checked)" />
-              刷新威胁列表时自动 enrich 详情（最多 120 条，仅管理员）
-            </label>
-            <p class="hint sm">补全历史告警命令行/PTM 链；大库时可能增加 SQLite 写入，按需开启。</p>
-          </div>
-
           <div class="panel settings-rules-panel">
             <div class="panel-hd">
               <div>

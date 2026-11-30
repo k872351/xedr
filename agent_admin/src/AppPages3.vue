@@ -587,8 +587,9 @@
               <span class="meta">匹配当天新增文件的路径 / 文件名 / 扩展名</span>
             </div>
             <p class="hint sm" style="padding:0 14px 8px;margin:0">
-              路径前缀：<code class="mono">C:\Users\Public\</code> = 该目录及<strong>所有子目录</strong>；
-              末尾多写一个 <code class="mono">\</code>（如 <code class="mono">C:\Users\Public\\</code>）= <strong>仅该目录根一层</strong>。
+              路径前缀：<code class="mono">C:\Users\Public\</code> = 整棵（含子目录）；
+              <code class="mono">C:\Users\Public\\</code> = 仅根一层；
+              <code class="mono">C:\Users\Public\*</code> = 仅子目录（不含根）。
               特征可填 <code class="mono">*</code>，只靠前缀/扩展名约束。命中在「异常文件」页高亮。
             </p>
             <div class="table-scroll">
@@ -651,11 +652,12 @@
               </label>
               <label>
                 <span>路径前缀（可选，多条逗号分隔）</span>
-                <input v-model="ruleForm.pathPrefixesText" class="field" placeholder="C:\Users\Public\  或  仅根：C:\Users\Public\\" />
+                <input v-model="ruleForm.pathPrefixesText" class="field" placeholder="整棵：C:\Users\Public\  仅根：C:\Users\Public\\  仅子目录：C:\Users\Public\*" />
               </label>
               <p class="hint sm" style="margin:-4px 0 8px">
-                <code class="mono">C:\Users\Public\</code> = 含子目录；末尾多一个 <code class="mono">\</code>
-                （<code class="mono">C:\Users\Public\\</code>）= 只要根目录文件。
+                <code class="mono">C:\Users\Public\</code> = 整棵；
+                <code class="mono">C:\Users\Public\\</code> = 仅根一层；
+                <code class="mono">C:\Users\Public\*</code> = 仅子目录（与根规则互不重叠）。
               </p>
               <label>
                 <span>文件扩展名</span>

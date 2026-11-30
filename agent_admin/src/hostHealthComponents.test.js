@@ -6,6 +6,7 @@ import { parse } from 'vue/compiler-sfc'
 import { compile } from '@vue/compiler-dom'
 import { renderToString } from 'vue/server-renderer'
 import { hostEvidenceStatus } from './hostEvidenceStatus.js'
+import { pickCaptureHealth, scoreLevelLabel, inventoryStatusLabel } from './hostCaptureQuality.js'
 import { rowTitle, detailGroups } from './hostSnapshotDisplay.js'
 import { colLabel as columnLabel, modLabel as moduleLabel, formatDetail } from './consoleDisplay.js'
 import { deferredConsolePage } from './deferredConsolePage.js'
@@ -13,6 +14,17 @@ import { useNavigationMenu } from './composables/useNavigationMenu.js'
 import { useOverviewDisplay } from './composables/useOverviewDisplay.js'
 import { useErrorToast } from './composables/useErrorToast.js'
 import { safeRailIcon } from './safeRailIcon.js'
+import { statusToneClass } from './consoleStatusTone.js'
+
+function captureQualitySetup(health, moduleLabel = x => x) {
+  return () => ({
+    health,
+    moduleLabel,
+    inventoryStatusLabel,
+    scoreLevelLabel,
+    captureHealth: Vue.computed(() => pickCaptureHealth(health)),
+  })
+}
 
 // Exercise the real extracted templates, without starting a backend or browser.
 function templateComponent(file, setup, components = {}, props = []) {
@@ -28,22 +40,20 @@ test('host evidence and capture quality preserve empty and populated states', as
   const summaryHtml = await renderToString(Vue.createSSRApp(summary))
   for (const label of ['连接', '在线', '最近采集', '数据完整度', '策略生效']) assert.ok(summaryHtml.includes(label))
 
-  const empty = templateComponent('./HostCaptureQuality.vue', () => ({ health: undefined, moduleLabel: x => x }))
+  const empty = templateComponent('./HostCaptureQuality.vue', captureQualitySetup(undefined))
   assert.doesNotMatch(await renderToString(Vue.createSSRApp(empty)), /capture-quality-box/)
 
-  const quality = templateComponent('./HostCaptureQuality.vue', () => ({
-    health: {
-      capture_quality: { source: { received: 0, buffer_dropped: 2 } },
-      loop_quality: { live_cycle: { last_ms: 10 } },
-      fim_root_health: { '/example': { watch: 'polling', reconcile: 'complete' } },
-      inventory_quality: { software: { returned: 1000, limit: 1000, possible_truncation: true } },
-      memory_scan_quality: { observed_at: '2026-11-22', scan_status: 'complete' },
-      health_truncated: true,
-    },
-    moduleLabel: () => '软件',
-  }))
+  const quality = templateComponent('./HostCaptureQuality.vue', captureQualitySetup({
+    capture_health: { score: 72, level: 'fair', etw_mode: 'etw_evt', advise: ['ETW 原生未就绪'], cmd_fill_hint: true },
+    capture_quality: { source: { received: 0, buffer_dropped: 2 } },
+    loop_quality: { live_cycle: { last_ms: 10 } },
+    fim_root_health: { '/example': { watch: 'polling', reconcile: 'complete' } },
+    inventory_quality: { software: { returned: 1000, limit: 1000, possible_truncation: true, completeness: 'partial' } },
+    memory_scan_quality: { observed_at: '2026-11-22', scan_status: 'complete' },
+    health_truncated: true,
+  }, () => '软件'))
   const html = await renderToString(Vue.createSSRApp(quality))
-  for (const label of ['采集质量', '实时采集周期', 'FIM 目录状态', '软件', '可能截断', '最近内存扫描质量', '超限省略']) assert.ok(html.includes(label))
+  for (const label of ['采集健康评分', '一般', '采集质量', '实时采集周期', 'FIM 目录状态', '软件', '可能截断', '最近内存扫描质量', '超限省略']) assert.ok(html.includes(label))
 })
 
 test('App delegates health presentation without losing the expand condition', () => {
@@ -148,14 +158,17 @@ test('snapshot list prioritizes loading and errors before data display', async (
   const system = await renderToString(Vue.createSSRApp(list, { ...props, currentModule: 'sysinfo' }))
   assert.match(system, /system-fixture/)
   assert.doesNotMatch(system, /pager-fixture/)
-  const normal = await renderToString(Vue.createSSRApp(list, props))
+  const empty = await renderToString(Vue.createSSRApp(list, props))
+  assert.match(empty, /暂无清单数据/)
+  assert.doesNotMatch(empty, /table-fixture/)
+  const normal = await renderToString(Vue.createSSRApp(list, { ...props, snapshot: { items: [{ name: 'fixture' }] }, filteredCount: 1 }))
   assert.match(normal, /table-fixture/)
   assert.match(normal, /pager-fixture/)
 })
 
 test('accounts page displays current user, disabled state and missing login without altering controls', async () => {
   const header = { props: ['title', 'description'], render() { return Vue.h('h1', this.title) } }
-  const statusTag = templateComponent('./ConsoleStatusTag.vue', () => ({}), {}, ['status', 'label'])
+  const statusTag = templateComponent('./ConsoleStatusTag.vue', () => ({ statusToneClass }), {}, ['status', 'label'])
   const accounts = templateComponent('./AccountsPage.vue', () => ({}), { ConsolePageHeader: header, ConsoleStatusTag: statusTag }, ['items', 'selfId', 'fmtEpoch'])
   const empty = await renderToString(Vue.createSSRApp(accounts, { items: [], selfId: 1, fmtEpoch: String }))
   assert.match(empty, /暂无账号/)
@@ -327,7 +340,7 @@ test('error toast timer expires, supports manual dismissal and is disposed with 
 })
 
 test('expanded health panel renders the supplied status and runtime evidence', async () => {
-  const quality = templateComponent('./HostCaptureQuality.vue', () => ({}), {}, ['health', 'moduleLabel'])
+  const quality = templateComponent('./HostCaptureQuality.vue', captureQualitySetup(undefined), {}, ['health', 'moduleLabel'])
   const panel = templateComponent('./HostHealthPanel.vue', () => ({
     panel: { score: 0, level: 'poor', pipeline: 'fixture', advise: ['需要检查'] },
     componentChips: [{ k: 'inventory', state: 'OK' }], runtimeChips: [{ k: 'queue', v: 0 }],
@@ -347,7 +360,7 @@ test('storage retention distinguishes absent configuration from disabled dual wr
 })
 
 test('terminal list renders empty, filtered, loading and populated states', async () => {
-  const statusTag = templateComponent('./ConsoleStatusTag.vue', () => ({}), {}, ['status', 'label'])
+  const statusTag = templateComponent('./ConsoleStatusTag.vue', () => ({ statusToneClass }), {}, ['status', 'label'])
   const component = templateComponent('./HostListTable.vue', () => ({}), { ConsoleStatusTag: statusTag }, ['agents', 'total', 'loading', 'short', 'fmtTime', 'alertCount'])
   const common = { agents: [], total: 0, loading: false, short: x => x, fmtTime: x => x, alertCount: () => 0 }
   for (const [overrides, expected] of [[{}, '暂无终端'], [{ total: 3 }, '没有符合当前筛选条件'], [{ loading: true }, '正在加载终端'], [{ agents: [{ agent_id: 'fixture', hostname: 'fixture-host', online: true, os_family: 'Linux' }] }, 'fixture-host']]) {

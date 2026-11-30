@@ -164,6 +164,46 @@ async function load() {
 const stats = computed(() => data.value?.stats || { files: '—', rule_hits: '—', unsigned: '—', hosts: '—' })
 const items = computed(() => data.value?.items || [])
 const focus = computed(() => items.value.find((x) => x.id === focusId.value) || items.value[0] || null)
+const kpiFocus = ref('') // '', files, rule_hits, unsigned, hosts
+
+function applyKpi(kind) {
+  if (kpiFocus.value === kind) {
+    // 再次点击取消该筛选
+    kpiFocus.value = ''
+    if (kind === 'rule_hits') onlyRuleHit.value = false
+    if (kind === 'unsigned') unsignedOnly.value = false
+    load()
+    return
+  }
+  kpiFocus.value = kind
+  if (kind === 'files') {
+    onlyRuleHit.value = false
+    unsignedOnly.value = false
+    load()
+    return
+  }
+  if (kind === 'rule_hits') {
+    onlyRuleHit.value = true
+    unsignedOnly.value = false
+    load()
+    return
+  }
+  if (kind === 'unsigned') {
+    unsignedOnly.value = true
+    onlyRuleHit.value = false
+    load()
+    return
+  }
+  if (kind === 'hosts') {
+    const aids = [...new Set(items.value.map((x) => x.agent_id).filter(Boolean))]
+    if (aids.length === 1) {
+      agentId.value = aids[0]
+    }
+    onlyRuleHit.value = false
+    unsignedOnly.value = false
+    load()
+  }
+}
 
 onMounted(async () => {
   await loadAgents()
@@ -202,8 +242,8 @@ onBeforeUnmount(() => { disposed = true; requests.invalidate() })
         <label><span>扩展名</span>
           <input v-model="extFilter" class="field narrow" placeholder="exe,dll" @keyup.enter="load" />
         </label>
-        <label class="chk"><input type="checkbox" v-model="onlyRuleHit" @change="load" /> 仅规则命中</label>
-        <label class="chk"><input type="checkbox" v-model="unsignedOnly" @change="load" /> 仅未签名</label>
+        <label class="chk"><input type="checkbox" v-model="onlyRuleHit" @change="kpiFocus = onlyRuleHit ? 'rule_hits' : (kpiFocus === 'rule_hits' ? '' : kpiFocus); load()" /> 仅规则命中</label>
+        <label class="chk"><input type="checkbox" v-model="unsignedOnly" @change="kpiFocus = unsignedOnly ? 'unsigned' : (kpiFocus === 'unsigned' ? '' : kpiFocus); load()" /> 仅未签名</label>
         <input v-model="q" class="field search" placeholder="路径 / 文件名 / 主机" @keyup.enter="load" />
         <button type="button" class="btn primary sm" :disabled="busy" @click="load">{{ busy ? '加载中…' : '查询' }}</button>
         <div class="af-meta">
@@ -217,11 +257,43 @@ onBeforeUnmount(() => { disposed = true; requests.invalidate() })
       <span v-if="/not found/i.test(err)" class="hint-inline"> · 接口未注册，请重启 EDR 后台后再查</span>
     </p>
 
-    <div class="af-kpis">
-      <div class="kpi"><em>新增文件</em><b>{{ stats.files }}</b></div>
-      <div class="kpi hot"><em>规则命中</em><b>{{ stats.rule_hits }}</b></div>
-      <div class="kpi"><em>未签名/未知</em><b>{{ stats.unsigned }}</b></div>
-      <div class="kpi"><em>涉及终端</em><b>{{ stats.hosts }}</b></div>
+    <div class="af-kpis" role="toolbar" aria-label="结果筛选">
+      <button
+        type="button"
+        class="kpi"
+        :class="{ on: kpiFocus === 'files' }"
+        title="显示当前筛选下的全部新增文件"
+        @click="applyKpi('files')"
+      >
+        <em>新增文件</em><b>{{ stats.files }}</b>
+      </button>
+      <button
+        type="button"
+        class="kpi hot"
+        :class="{ on: kpiFocus === 'rule_hits' || onlyRuleHit }"
+        title="仅看异常文件规则命中"
+        @click="applyKpi('rule_hits')"
+      >
+        <em>规则命中</em><b>{{ stats.rule_hits }}</b>
+      </button>
+      <button
+        type="button"
+        class="kpi"
+        :class="{ on: kpiFocus === 'unsigned' || unsignedOnly }"
+        title="仅看未签名/未知签名"
+        @click="applyKpi('unsigned')"
+      >
+        <em>未签名/未知</em><b>{{ stats.unsigned }}</b>
+      </button>
+      <button
+        type="button"
+        class="kpi"
+        :class="{ on: kpiFocus === 'hosts' }"
+        title="按涉及终端收窄（仅一台时自动选中）"
+        @click="applyKpi('hosts')"
+      >
+        <em>涉及终端</em><b>{{ stats.hosts }}</b>
+      </button>
     </div>
 
     <div v-if="data?.query_info" class="af-query-info" role="status">
@@ -350,50 +422,58 @@ onBeforeUnmount(() => { disposed = true; requests.invalidate() })
   flex: 0 0 auto;
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
   gap: 12px 20px; padding: 14px 18px; border-radius: 14px;
-  background: #fff; border: 1px solid #e8eef6;
+  background: var(--panel); border: 1px solid var(--line);
 }
 .af-title { min-width: 0; }
 .eyebrow {
   margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .08em;
-  text-transform: uppercase; color: #2f6fed;
+  text-transform: uppercase; color: var(--accent-2);
 }
-.af-title h1 { margin: 0; font-size: 20px; letter-spacing: -.03em; color: var(--ink, #101828); }
+.af-title h1 { margin: 0; font-size: 20px; letter-spacing: -.03em; color: var(--ink); }
 
 .af-toolbar {
   display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end;
 }
 .af-toolbar label {
-  display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #98a2b3;
+  display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted);
 }
 .af-toolbar label.chk {
   flex-direction: row; align-items: center; gap: 6px;
-  padding-bottom: 8px; color: #344054; font-size: 12px;
+  padding-bottom: 8px; color: var(--ink-2); font-size: 12px;
 }
 .field {
-  padding: 7px 10px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit;
-  min-width: 140px; background: #fff; color: var(--ink, #101828);
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); font: inherit;
+  min-width: 140px; background: var(--panel); color: var(--ink);
 }
 .field.narrow { width: 88px; min-width: 88px; }
 .field.search { min-width: 180px; flex: 1; }
 .af-meta {
   margin-left: 4px; display: flex; gap: 14px; align-items: center;
-  color: #98a2b3; font-size: 12px; padding-bottom: 6px;
+  color: var(--muted); font-size: 12px; padding-bottom: 6px;
 }
-.af-meta b { color: #101828; font-variant-numeric: tabular-nums; font-weight: 650; }
+.af-meta b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 650; }
 
 .af-kpis { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; }
 .kpi {
   display: inline-flex; align-items: baseline; gap: 8px;
-  padding: 8px 16px; border-radius: 999px; background: #fff; border: 1px solid #e8eef6;
-  min-width: 110px;
+  padding: 8px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+  min-width: 110px; cursor: pointer; font: inherit; color: inherit;
+  transition: border-color .12s, box-shadow .12s, background .12s;
 }
-.kpi em { font-style: normal; color: #98a2b3; font-size: 12px; }
+.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.kpi.on {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+}
+.kpi em { font-style: normal; color: var(--muted); font-size: 12px; }
 .kpi b {
   font-size: 16px; letter-spacing: -.02em; line-height: 1;
-  font-variant-numeric: tabular-nums; color: #101828;
+  font-variant-numeric: tabular-nums; color: var(--ink);
 }
-.kpi.hot { background: #fef3f2; border-color: #fecdca; }
-.kpi.hot b { color: #b42318; }
+.kpi.hot { background: var(--sev-critical-bg); border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+.kpi.hot b { color: var(--sev-critical); }
+.kpi.hot.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 40%, transparent); }
 
 .banner {
   flex: 0 0 auto; margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 13px;
@@ -414,17 +494,17 @@ onBeforeUnmount(() => { disposed = true; requests.invalidate() })
 }
 .af-list {
   overflow: auto; min-height: 0; height: 100%; padding: 0;
-  border: 1px solid #e8eef6; border-radius: 14px; background: #fff;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
 }
 .af-list table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .af-list th {
-  text-align: left; padding: 10px 14px; background: #f8fafc; color: #667085;
-  position: sticky; top: 0; z-index: 1; border-bottom: 1px solid #e8eef6; font-weight: 650;
+  text-align: left; padding: 10px 14px; background: var(--bg-elevated); color: var(--ink-2);
+  position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); font-weight: 650;
 }
-.af-list td { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.af-list td { padding: 10px 14px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
 .af-list tr { cursor: pointer; transition: background .12s; }
-.af-list tr:hover td { background: #f8fafc; }
-.af-list tr.on td { background: #f0f6ff; }
+.af-list tr:hover td { background: var(--bg-elevated); }
+.af-list tr.on td { background: var(--accent-soft); }
 .af-list tr.hit td:first-child { box-shadow: inset 3px 0 0 #f04438; }
 .af-list .path { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .af-list .empty { text-align: center; color: #98a2b3; padding: 28px; }
@@ -467,8 +547,8 @@ onBeforeUnmount(() => { disposed = true; requests.invalidate() })
 .af-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef2f6; }
 .af-sample-msg { margin: 8px 0 0; font-size: 12px; color: #027a48; }
 .af-sample-err { margin: 8px 0 0; font-size: 12px; color: #b42318; }
-.af-query-info { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 10px 14px; border: 1px solid #d8e5ef; border-radius: 8px; background: #f4f9fc; color: #355167; font-size: 12px; }
-.af-query-info b { color: #17344b; font-variant-numeric: tabular-nums; }
+.af-query-info { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--ink-2); font-size: 12px; }
+.af-query-info b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .af-hits { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .af-hits h4 { margin: 0; font-size: 12px; color: #98a2b3; font-weight: 650; }
 .hit-chip {
@@ -480,9 +560,9 @@ onBeforeUnmount(() => { disposed = true; requests.invalidate() })
 .hit-chip em { font-style: normal; font-size: 11px; color: #b42318; font-weight: 700; }
 .hit-chip[data-s="medium"] { background: #fff8eb; border-color: #ecd39c; }
 .hit-chip[data-s="medium"] b, .hit-chip[data-s="medium"] em { color: #875900; }
-.hit-chip[data-s="low"], .hit-chip[data-s="info"] { background: #eef5fb; border-color: #c8ddeb; }
+.hit-chip[data-s="low"], .hit-chip[data-s="info"] { background: var(--sev-low-bg); border-color: var(--line); }
 .hit-chip[data-s="low"] b, .hit-chip[data-s="low"] em,
-.hit-chip[data-s="info"] b, .hit-chip[data-s="info"] em { color: #315b76; }
+.hit-chip[data-s="info"] b, .hit-chip[data-s="info"] em { color: var(--sev-low); }
 
 @media (max-width: 1100px) {
   .af { overflow: auto; height: auto; }

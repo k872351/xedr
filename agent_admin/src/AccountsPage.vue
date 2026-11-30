@@ -41,6 +41,7 @@
               <td>
                 <ConsoleStatusTag :status="u.enabled ? 'online' : 'offline'" :label="u.enabled ? '启用' : '已禁用'" />
                 <ConsoleStatusTag v-if="u.must_change" status="warn" label="待改密" />
+                <ConsoleStatusTag v-if="u.mfa_enabled" status="online" label="MFA" />
               </td>
               <td class="muted">{{ u.last_login_at ? fmtEpoch(u.last_login_at) : '从未登录' }}<small v-if="u.last_login_ip" class="acct-ip">{{ u.last_login_ip }}</small></td>
               <td class="ops"><slot name="actions" :account="u" /></td>
@@ -89,9 +90,9 @@ tbody tr:nth-child(even) td { background: var(--bg-elevated); }
 tbody tr:hover td { background: var(--accent-soft); }
 .matrix-table td:not(:first-child) { text-align: center; }
 .cell { display: inline-block; min-width: 3.5em; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
-.cell[data-v="ok"] { background: #ecfdf3; color: #067647; }
-.cell[data-v="no"] { background: #fef3f2; color: #b42318; }
-.cell[data-v="soft"] { background: #eff8ff; color: #175cd3; }
+.cell[data-v="ok"] { background: color-mix(in srgb, var(--online) 12%, var(--panel)); color: var(--online); }
+.cell[data-v="no"] { background: var(--sev-critical-bg); color: var(--sev-critical); }
+.cell[data-v="soft"] { background: var(--sev-low-bg); color: var(--sev-low); }
 .acct-name { display: flex; align-items: center; gap: 10px; }
 .acct-name strong { display: block; font-size: 13px; }
 .acct-name small { color: var(--muted); font-size: 12px; }

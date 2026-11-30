@@ -23,7 +23,7 @@
     </section>
 
     <section class="lg-side">
-      <form v-if="mode === 'login'" class="lg-card" @submit.prevent="doLogin">
+      <form v-if="mode === 'login' && !mfaToken" class="lg-card" @submit.prevent="doLogin">
         <h2>登录</h2>
         <p class="lg-hint">使用 xedr 后台账号登录</p>
         <label class="lg-field">
@@ -42,6 +42,20 @@
           {{ busy ? '登录中…' : '登 录' }}
         </button>
         <p class="lg-note">忘记密码请联系 xedr 管理员重置</p>
+      </form>
+
+      <form v-else-if="mode === 'login' && mfaToken" class="lg-card" @submit.prevent="doMfa">
+        <h2>二次验证</h2>
+        <p class="lg-hint">请输入身份验证器中的 6 位动态码</p>
+        <label class="lg-field">
+          <span>验证码</span>
+          <input v-model.trim="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus placeholder="6 位数字" />
+        </label>
+        <p v-if="error" class="lg-err">{{ error }}</p>
+        <button class="lg-btn" type="submit" :disabled="busy || !mfaCode">
+          {{ busy ? '验证中…' : '验证并登录' }}
+        </button>
+        <button type="button" class="lg-link" @click="resetMfa">返回账号密码</button>
       </form>
 
       <form v-else class="lg-card" @submit.prevent="doChange">
@@ -71,7 +85,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { edrChangePassword, edrLogin } from './api.js'
+import { edrChangePassword, edrLogin, edrVerifyMfa } from './api.js'
 
 const props = defineProps({ user: { type: Object, default: null } })
 const emit = defineEmits(['done', 'logout'])
@@ -85,6 +99,14 @@ const newPw = ref('')
 const newPw2 = ref('')
 const busy = ref(false)
 const error = ref('')
+const mfaToken = ref('')
+const mfaCode = ref('')
+
+function resetMfa() {
+  mfaToken.value = ''
+  mfaCode.value = ''
+  error.value = ''
+}
 
 async function doLogin() {
   busy.value = true
@@ -93,9 +115,29 @@ async function doLogin() {
     const r = await edrLogin(username.value, password.value)
     curPw.value = password.value
     password.value = ''
+    if (r?.mfa_required && r?.mfa_token) {
+      mfaToken.value = r.mfa_token
+      mfaCode.value = ''
+      return
+    }
     emit('done', r.user)
   } catch (e) {
     error.value = e?.message || '登录失败'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function doMfa() {
+  busy.value = true
+  error.value = ''
+  try {
+    const r = await edrVerifyMfa(mfaToken.value, mfaCode.value)
+    mfaToken.value = ''
+    mfaCode.value = ''
+    emit('done', r.user)
+  } catch (e) {
+    error.value = e?.message || '验证失败'
   } finally {
     busy.value = false
   }
@@ -149,7 +191,7 @@ async function doChange() {
 .lg-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 56px; }
 .lg-mark {
   width: 44px; height: 44px; border-radius: 12px; display: block; object-fit: cover;
-  box-shadow: 0 8px 22px rgba(37, 99, 235, .45);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 .lg-logo strong { display: block; color: #f1f5fb; font-size: 16px; letter-spacing: .02em; }
 .lg-logo em { font-style: normal; font-size: 11px; color: #7f93b2; letter-spacing: .06em; }
@@ -160,8 +202,8 @@ async function doChange() {
 .lg-feats { list-style: none; margin: 0 0 56px; padding: 0; display: grid; gap: 14px; }
 .lg-feats li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #cfdaeb; }
 .lg-feats i {
-  width: 8px; height: 8px; border-radius: 50%; background: #3b82f6; flex: none;
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, .18);
+  width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .lg-foot { margin: 0; font-size: 12px; color: #63779a; letter-spacing: .04em; }
 
@@ -204,7 +246,7 @@ async function doChange() {
 }
 .lg-link:hover { color: var(--accent); }
 .lg-link:focus-visible, .lg-eye:focus-visible, .lg-btn:focus-visible {
-  outline: 2px solid #2563eb; outline-offset: 3px;
+  outline: 2px solid var(--accent); outline-offset: 3px;
 }
 .lg-card { border: 1px solid #dce5ed; box-shadow: 0 18px 55px rgba(18, 52, 76, .12); }
 .lg-field input { transition: border-color .15s, box-shadow .15s, background .15s; }

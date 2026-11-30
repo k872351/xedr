@@ -21,10 +21,74 @@
 .app .workspace .dns-summary .mal-stat { min-width: 100px; }
 
 /* Rules: distinct catalog and editor surfaces, aligned action groups. */
-.app .workspace .rules-toolbar { padding: 14px; background: #f7f9fc; }
-.app .workspace .rules-bulk-bar { gap: 10px; flex-wrap: wrap; }
+.app .workspace .rules-toolbar {
+  padding: 14px;
+  background: #f7f9fc;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+}
+.app .workspace .rules-bulk-fold {
+  width: 100%;
+  align-self: stretch;
+  text-align: left;
+}
+.app .workspace .rules-bulk-bar {
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  width: 100%;
+}
 .app .workspace .rules-bulk-card { border-radius: 9px; padding: 10px; }
-.app .workspace .rules-filter-row { flex-wrap: wrap; }
+.app .workspace .rules-filter-row {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+}
+.app .workspace .rules-filter-chips {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  margin-top: 0;
+}
+.app .workspace .rules-fold-sum {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+}
+.app .workspace .rule-more-mods { margin-top: 8px; }
+.app .workspace .rule-more-mods > summary {
+  cursor: pointer;
+  color: #4a667a;
+  font-size: 12px;
+  user-select: none;
+  list-style: none;
+}
+.app .workspace .rule-more-mods > summary::-webkit-details-marker { display: none; }
+.app .workspace .rule-more-mods .mod-pills { margin-top: 8px; }
+.app .workspace .rule-editor .rule-form-section {
+  margin: 12px 0 4px;
+  padding: 12px 12px 4px;
+  border: 1px solid var(--module-divider, #e2e8f0);
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+.app .workspace .rule-editor .rule-form-section-hd {
+  font-size: 12px;
+  font-weight: 600;
+  color: #3a5568;
+  margin: 0 0 10px;
+  letter-spacing: 0.02em;
+}
+.app .workspace .rule-editor .rule-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 1100px) {
+  .app .workspace .rule-editor .rule-form-grid { grid-template-columns: 1fr; }
+}
 .app .workspace .rules-layout > .panel { min-width: 0; }
 .app .workspace .rule-editor > h3 { background: #f7fafc; font-size: 15px; }
 .app .workspace .rule-editor-actions { border-top: 1px solid var(--module-divider); padding: 12px 16px; background: #fff; }
@@ -74,6 +138,16 @@
 
 /* Content layout: give tables the remaining viewport, not fixed-height cards. */
 .app .workspace .page { min-height: 0; flex: 1 1 0; }
+.app .workspace .page.overview {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  padding-bottom: 16px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 .app .workspace .page > .page-hd { flex: 0 0 auto; }
 .app .workspace .record-panel { display: flex; flex-direction: column; flex: 1 1 0; min-height: 200px; overflow: hidden; padding: 0; }
 .app .workspace .record-panel > .panel-hd { flex-shrink: 0; }
@@ -93,10 +167,17 @@
 .app .workspace .hunt-page > .panel.pad { flex-shrink: 0; }
 .app .workspace .host-table > .empty, .app .workspace .dns-table-panel > .empty { flex: 1; min-height: 160px; display: grid; align-content: center; justify-items: center; }
 .app .workspace .mod-list-panel > .mod-empty { flex: 1; justify-content: center; }
-.app .workspace .overview .ov-body { flex: 1 0 300px; }
-.app .workspace .overview .ov-host-list, .app .workspace .overview .ov-threat-scroll { max-height: none; }
-.app .workspace .overview .ov-body { min-height: 300px; }
-.app .workspace .overview .ov-bottom-grid > .panel { min-height: 220px; }
+.app .workspace .overview .ov-body { flex: 1 0 300px; min-height: 300px; align-items: stretch; }
+.app .workspace .overview .ov-host-list,
+.app .workspace .overview .ov-threat-scroll { max-height: none; }
+.app .workspace .overview .ov-side { height: 100%; }
+.app .workspace .overview .ov-side-links { margin-top: auto; }
+.app .workspace .overview .ov-bottom-grid {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  align-items: stretch;
+}
+.app .workspace .overview .ov-bottom-grid > .panel { min-height: 220px; height: 100%; }
 .app .workspace .groups-pick-list { max-height: none; }
 .app .workspace[data-page="deploy"] .deploy-grid { align-items: start; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); }
 /* 禁止 span/叠层，避免挡住 Windows 下载按钮 */

@@ -31,7 +31,9 @@ export function useOverviewDisplay({ agents, allEvents, overviewStats }) {
     return (allEvents.value || []).filter((e) => known.has(e.agent_id))
   })
 
-  const recentThreats = computed(() => liveEvents.value.slice(0, 8))
+  const recentThreats = computed(() => {
+    return [...liveEvents.value].sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')))
+  })
   const ovStatus = computed(() => {
     const out = { open: 0, closed: 0, ignored: 0 }
     for (const e of liveEvents.value) out[e.status in out ? e.status : 'open'] += 1
