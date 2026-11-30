@@ -1,62 +1,31 @@
-# EDR（独立工程）
+# EDR 终端安全管理后台（独立部署）
 
-终端检测与响应（EDR）+ Agentic SOC 管理台。
+与分析平台完全分离：独立进程、独立端口、独立账号。
 
-| 目录/文件 | 说明 |
-|-----------|------|
-| `agent/` | ForensicAgent 终端源码（Go） |
-| `agent_admin/` | EDR 管理台前端（Vue） |
-| `backend/` | EDR 服务端 API / 协议 / 遥测 / 情报匹配 |
-| `rules/` | 检测规则 |
-| `config/` | 配置（提交 `*.example.json`，本机复制后改名） |
-| `skills/` / `logrules/` / `yara/` / `sigma_high_priority/` | 配套规则与技能资产 |
-| `edr_server.py` | EDR 入口（默认 `:8100`） |
+## 访问
 
-## 首次配置
+`http://<服务器IP>:8100/`，打开即是 EDR 登录页。
 
-```powershell
-cd config
-copy ai_config.example.json ai_config.json
-copy db_config.example.json db_config.json
-copy platform_settings.example.json platform_settings.json
-copy stack_paths.example.json stack_paths.json
-copy hj_stack.example.json hj_stack.json
-# 按本机环境编辑上述 json（密钥、数据库、Agent 服务地址等）
-```
-
-运行数据（用户、告警、名单、IOC 库、密钥）位于 `reports/`、`lists/`、`ioc/`、`data/`，已由 `.gitignore` 排除，不会进入仓库。
+- 账号体系独立（`reports/edr_users.db`），与分析平台账号互不相通。
+- 首次启动自动创建 `admin`，随机密码打印在 EDR 后台窗口里；首次登录必须改密。
+  也可在启动前设置环境变量 `EDR_BOOTSTRAP_ADMIN_PASSWORD` 指定初始密码。
+- 忘记密码：`python edr_server.py --reset-admin`（打印新的临时密码）。
+- 登录后在「配置 → 账号管理」新建分析员 / 只读账号。
 
 ## 启动
 
-```powershell
-.\start-edr.ps1
-# 或
-python edr_server.py --port 8100
-```
+- 随平台一起启动：`.\start.ps1`（另开窗口运行 EDR，端口 `-EdrPort 8100`，`-SkipEdr` 跳过）
+- 单独启动：`python edr_server.py --port 8100`
 
-浏览器打开：`http://127.0.0.1:8100`
+终端安装包回连 EDR 端口。分析平台 8000 上的 `/api/agent/*` 只做透明转发，
+供旧版安装包（回连 8000）继续上报；不转发 Cookie，分析平台账号无法操作 EDR。
 
-## Agent 构建
+## 开发 / 构建
 
-```powershell
-python scripts\build_agent.py
-```
-
-## 管理台前端
-
-```powershell
+```bat
 cd agent_admin
-npm install
+npm install --registry=https://registry.npmmirror.com
 npm run build
 ```
 
-## 有关项目
-本项目（含 Agent 端与管理平台）仅面向安全技术学习、研究与交流目的开源，不构成任何商业产品或安全服务承诺。
-
-严禁将本项目用于任何未经授权的主机监控、数据采集、入侵检测部署或其他非法用途；
-
-未经终端所有者明确知情并同意，不得在任何主机上安装、运行本 Agent 或同步其数据。
-
-使用者应自行确保其部署行为符合所在国家/地区的法律法规（包括但不限于《个人信息保护法》《网络安全法》《数据安全法》及《网络产品安`全漏洞管理规定》），并自行承担因不当使用产生的一切法律责任。项目作者不对使用者因
-
-违反上述声明或法律法规而导致的任何直接或间接损失承担责任。如你计划将本项目用于企业生产环境或商业场景，请务必自行完成合规评估并`取得必要授权。
+产物在 `agent_admin/dist`，由 `edr_server.py` 在根路径托管。开发时 `npm run dev`，`/api` 代理到 `127.0.0.1:8100`。
